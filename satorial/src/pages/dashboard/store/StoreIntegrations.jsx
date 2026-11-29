@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Card, Form, Input, Select, Switch, Button, Table, Tag, message } from "antd";
+import { Alert, Card, Form, Input, Select, Switch, Button, Table, Tag, message } from "antd";
+import { Link } from "react-router-dom";
 import EcommerceService from "../../../services/EcommerceService";
 import EcommerceSideBarLayout from "../../../components/navs/EcommerceSideBarLayout";
 
@@ -50,6 +51,17 @@ const StoreIntegrations = () => {
   return (
     <EcommerceSideBarLayout>
       <div className="space-y-4">
+        <Alert
+          type="info"
+          showIcon
+          message="Where do these keys come from?"
+          description={
+            <span>
+              Shopify and WooCommerce credentials are generated in those platforms. Sartorial Marketplace service keys are
+              generated in the marketplace dashboard. <Link to="/store/integrations/guide">Open the credentials guide</Link>.
+            </span>
+          }
+        />
         <Card title="Connect a store">
           <Form
             form={form}
@@ -75,6 +87,7 @@ const StoreIntegrations = () => {
             <Form.Item
               name="access_token"
               label={isMarketplace ? "Marketplace service key (sk_…)" : "Access Token (Shopify)"}
+              extra={isMarketplace ? "Generate in the marketplace dashboard under ERP Link → New Sync Key. Shown once." : undefined}
               rules={isMarketplace ? [{ required: true, message: "Enter the marketplace service key" }] : []}
             >
               <Input.Password />
@@ -96,7 +109,10 @@ const StoreIntegrations = () => {
                 >
                   <Input placeholder="Organization user UUID" />
                 </Form.Item>
-                <p className="text-xs text-gray-500">Leave the webhook secret blank to use the server MARKETPLACE_API_KEY.</p>
+                <p className="text-xs text-gray-500">
+                  Leave the webhook secret blank to use the server MARKETPLACE_API_KEY.{" "}
+                  <Link to="/store/integrations/guide">Need the service key?</Link>
+                </p>
               </>
             )}
             <Form.Item name="is_enabled" label="Enabled" valuePropName="checked"><Switch /></Form.Item>

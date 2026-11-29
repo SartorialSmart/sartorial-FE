@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Card, Form, Input, Select, Button, message, ColorPicker, Switch, Typography, Alert, Space } from "antd";
 import { EyeOutlined, CheckCircleOutlined } from "@ant-design/icons";
 import EcommerceService from "../../services/EcommerceService";
+import { storefrontUrl } from "../../utils/storefrontUrls";
 
 const { Text } = Typography;
 
@@ -74,8 +75,9 @@ const StoreAppearanceEditor = ({ store, onUpdated }) => {
   };
 
   const openPreview = () => {
-    if (!store?.store_slug) return;
-    window.open(`/store/${store.store_slug}`, "_blank", "noopener,noreferrer");
+    const url = storefrontUrl(store);
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   if (!store) return null;
@@ -85,7 +87,7 @@ const StoreAppearanceEditor = ({ store, onUpdated }) => {
       title="Appearance & branding"
       extra={
         <Space>
-          <Text type="secondary">Live on /store/{store.store_slug}</Text>
+          <Text type="secondary">Live on {storefrontUrl(store)}</Text>
           <Button icon={<EyeOutlined />} onClick={openPreview}>Preview storefront</Button>
         </Space>
       }
@@ -173,7 +175,7 @@ const StoreAppearanceEditor = ({ store, onUpdated }) => {
         </Space>
       </Form>
       <div className="mt-6 p-3 bg-gray-50 rounded text-sm text-gray-600">
-        Preview: open <a href={`/store/${store.store_slug}`} target="_blank" rel="noreferrer" className="text-blue-600 underline">/store/{store.store_slug}</a> in a new tab. Changes apply instantly (no rebuild). Custom domains share the same theme.
+        Preview: open <a href={storefrontUrl(store)} target="_blank" rel="noreferrer" className="text-blue-600 underline">{storefrontUrl(store)}</a> in a new tab. Changes apply instantly (no rebuild). Custom domains share the same theme.
       </div>
     </Card>
   );

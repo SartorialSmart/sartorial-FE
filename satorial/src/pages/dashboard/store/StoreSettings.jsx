@@ -26,6 +26,7 @@ import {
 import EcommerceService from "../../../services/EcommerceService";
 import StoreDomainSettings from "../../../components/ecommerce/StoreDomainSettings";
 import StoreAppearanceEditor from "../../../components/ecommerce/StoreAppearanceEditor";
+import { getStoreSlug, legacyStoreUrl, storefrontUrl } from "../../../utils/storefrontUrls";
 
 const { Text, Paragraph } = Typography;
 
@@ -117,9 +118,10 @@ const StoreSettings = () => {
   }, []);
 
   const openPreview = (slug) => {
-    const target = slug || store?.store_slug || savedInfo?.slug;
-    if (!target) return;
-    window.open(`/store/${target}`, "_blank", "noopener,noreferrer");
+    const target = slug || getStoreSlug(store) || savedInfo?.slug;
+    const url = storefrontUrl({ store_slug: target });
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   // ---- Create (modal) — only when no store exists (1 per org) ----
@@ -283,7 +285,10 @@ const StoreSettings = () => {
             description={
               <Space direction="vertical" size={8}>
                 <span>
-                  Your storefront is live at <span className="font-mono font-semibold">/store/{savedInfo.slug}</span>
+                  Your storefront is live at{" "}
+                  <span className="font-mono font-semibold">{storefrontUrl({ store_slug: savedInfo.slug })}</span>
+                  <br />
+                  <Text type="secondary">Legacy path: /store/{savedInfo.slug}</Text>
                 </span>
                 <Button icon={<EyeOutlined />} onClick={() => openPreview(savedInfo.slug)}>
                   Preview storefront
@@ -305,12 +310,13 @@ const StoreSettings = () => {
               name="store_slug"
               label="Slug (URL)"
               extra={
-                createSlugPreview ? (
-                  <span className="text-xs text-gray-500">
-                    Preview: <span className="font-mono">sartorialsmart.com/store/{createSlugPreview}</span> ·{" "}
-                    <span className="font-mono">{createSlugPreview}.sartorialsmart.com</span>
-                  </span>
-                ) : (
+                  createSlugPreview ? (
+                    <span className="text-xs text-gray-500">
+                      Preview: <span className="font-mono">{storefrontUrl({ store_slug: createSlugPreview })}</span>
+                      <br />
+                      Legacy path: <span className="font-mono">/store/{createSlugPreview}</span>
+                    </span>
+                  ) : (
                   <span className="text-xs text-gray-400">Auto-generated from store name — editable. Lowercase, hyphens only.</span>
                 )
               }
@@ -356,7 +362,11 @@ const StoreSettings = () => {
             <Form.Item name="store_name" label="Store Name" rules={[{ required: true }]}>
               <Input placeholder="My Fashion Store" autoFocus />
             </Form.Item>
-            <Form.Item name="store_slug" label="Slug (URL)">
+            <Form.Item
+              name="store_slug"
+              label="Slug (URL)"
+              extra={"New storefronts use <slug>.ecommerce.sartorialsmart.com; this legacy form uses the path URL."}
+            >
               <Input addonBefore="sartorialsmart.com/store/" placeholder="my-fashion-store" />
             </Form.Item>
             <Form.Item name="currency" label="Currency" initialValue="NGN">
@@ -391,7 +401,10 @@ const StoreSettings = () => {
               description={
                 <Space direction="vertical" size={8}>
                   <span>
-                    Live at <span className="font-mono font-semibold">/store/{savedInfo.slug}</span>
+                    Live at{" "}
+                    <span className="font-mono font-semibold">{storefrontUrl({ store_slug: savedInfo.slug })}</span>
+                    <br />
+                    <Text type="secondary">Legacy path: /store/{savedInfo.slug}</Text>
                   </span>
                   <Button icon={<EyeOutlined />} onClick={() => openPreview(savedInfo.slug)}>
                     Preview storefront
@@ -423,8 +436,9 @@ const StoreSettings = () => {
                 extra={
                   editSlugPreview ? (
                     <span className="text-xs text-gray-500">
-                      Preview: <span className="font-mono">sartorialsmart.com/store/{editSlugPreview}</span> ·{" "}
-                      <span className="font-mono">{editSlugPreview}.sartorialsmart.com</span>
+                      Preview: <span className="font-mono">{storefrontUrl({ store_slug: editSlugPreview })}</span>
+                      <br />
+                      Legacy path: <span className="font-mono">/store/{editSlugPreview}</span>
                       {store?.store_slug && editSlugPreview !== store.store_slug && (
                         <span className="text-amber-600"> — changing slug will change your store URL</span>
                       )}
@@ -481,13 +495,23 @@ const StoreSettings = () => {
 
   return (
     <div className="max-w-3xl space-y-4">
+      <Alert
+        type="warning"
+        showIcon
+        message="Storefront management is moving to Sartorial Marketplace"
+        description="Products, appearance and domains will be managed in the marketplace dashboard. This page remains available for existing ERP stores."
+      />
       <div className="flex items-center gap-3">
         <ShopOutlined className="text-xl text-gray-600" />
         <div>
           <h2 className="text-lg font-semibold m-0">{store.store_name}</h2>
-          <Text type="secondary" className="font-mono">
-            /store/{store.store_slug} · {store.currency}
-          </Text>
+          <div>
+            <Text type="secondary" className="font-mono">
+              {storefrontUrl(store)}
+            </Text>
+            <br />
+            <Text type="secondary">Legacy path: {legacyStoreUrl(store)} · {store.currency}</Text>
+          </div>
         </div>
         <Tag color={store.is_active ? "green" : "red"}>{store.is_active ? "Active" : "Inactive"}</Tag>
       </div>

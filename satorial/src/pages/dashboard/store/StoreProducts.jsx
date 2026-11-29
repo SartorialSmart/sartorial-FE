@@ -4,6 +4,7 @@ import { ShopOutlined } from "@ant-design/icons";
 import EcommerceService from "../../../services/EcommerceService";
 import ProductEditor from "../../../components/ecommerce/ProductEditor";
 import EcommerceSideBarLayout from "../../../components/navs/EcommerceSideBarLayout";
+import { legacyStoreUrl } from "../../../utils/storefrontUrls";
 
 const { Text } = Typography;
 
@@ -148,7 +149,7 @@ const StoreProducts = () => {
           <Text type="secondary">
             Adding products to <Text strong>{store.store_name}</Text>{" "}
             <Text code className="font-mono">
-              /store/{store.store_slug}
+              {legacyStoreUrl(store)}
             </Text>{" "}
             · {store.currency}
           </Text>

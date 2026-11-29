@@ -85,6 +85,8 @@ import ProductionReportDisplay from "./pages/productionPages/ProductionReportDis
 import StoreProducts from "./pages/dashboard/store/StoreProducts";
 import StoreOrders from "./pages/dashboard/store/StoreOrders";
 import StoreIntegrations from "./pages/dashboard/store/StoreIntegrations";
+import StoreIntegrationsGuide from "./pages/dashboard/store/StoreIntegrationsGuide";
+import MarketplaceDashboard from "./pages/dashboard/store/MarketplaceDashboard";
 import StoreSettings from "./pages/dashboard/store/StoreSettings";
 import StoreSettingsEcommerceDisplay from "./pages/dashboard/store/StoreSettingsEcommerceDisplay";
 import StorefrontCatalog from "./pages/storefront/StorefrontCatalog";
@@ -210,6 +212,8 @@ const protectedRoutes = [
   { path: "/store/products", element: <StoreProducts />, perm: { module: "inventory", requireView: true } },
   { path: "/store/orders", element: <StoreOrders />, perm: { module: "orders", requireView: true } },
   { path: "/store/integrations", element: <StoreIntegrations />, perm: { module: "inventory", requireView: true } },
+  { path: "/store/integrations/guide", element: <StoreIntegrationsGuide />, perm: { module: "inventory", requireView: true } },
+  { path: "/store/marketplace", element: <MarketplaceDashboard />, perm: { module: "inventory", requireView: true } },
   { path: "/store/settings", element: <StoreSettingsEcommerceDisplay />, perm: { module: "settings", requireView: true } },
 
   { path: "/help-centre", element: <GetHelpDisplay /> },
