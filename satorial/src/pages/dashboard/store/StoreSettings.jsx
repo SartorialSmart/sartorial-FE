@@ -404,7 +404,7 @@ const StoreSettings = () => {
             <Alert type="error" showIcon className="mb-4" message="Save failed" description={savedInfo.msg} />
           )}
           <Card
-            title="Store settings"
+            title="Store Settings"
             extra={
               store?.store_slug && (
                 <Button icon={<EyeOutlined />} onClick={() => openPreview()}>
