@@ -16,7 +16,7 @@ const StoreIntegrationsGuide = () => (
             type="info"
             showIcon
             message="Credentials are issued by the platform you are connecting"
-            description="Sartorial ERP stores the values you paste into the integration form. It cannot create Shopify or WooCommerce credentials for you. Sartorial Marketplace service keys are created in the marketplace dashboard."
+            description="Sartorial ERP stores the values you paste into the integration form. It cannot create Shopify or WooCommerce credentials for you. Sartorial Marketplace service keys are created in the Sartorial Ecommerce seller dashboard, not in this ERP admin."
           />
 
           <div>
@@ -45,13 +45,20 @@ const StoreIntegrationsGuide = () => (
 
           <div>
             <Title level={4}>Sartorial Marketplace</Title>
-            <Paragraph type="secondary">The service key is generated in the marketplace dashboard and is shown only once.</Paragraph>
+            <Paragraph type="secondary">The service key is generated from the seller dashboard ERP Link card and is shown only once.</Paragraph>
             <ol className="list-decimal pl-6 space-y-1">
-              <li>Sign in to Sartorial Marketplace and open Dashboard → ERP Link.</li>
-              <li>Enter the ERP business ID (your organization user UUID), then select Link My ERP.</li>
-              <li>Select New Sync Key and copy the <Text code>sk_…</Text> value immediately.</li>
+              <li>Sign in to Sartorial Ecommerce and open Dashboard → ERP Link.</li>
+              <li>
+                Choose a <Text strong>Sartorial Seller ID</Text> (your ERP user UUID or any stable identifier) and
+                select Link My ERP. The <Text code>sk_…</Text> key is shown once — copy it immediately.
+              </li>
+              <li>
+                If the store is already linked, select <Text strong>New Sync Key</Text> to issue a replacement. This button
+                only appears after a link exists.
+              </li>
               <li>In ERP, choose platform Sartorial Marketplace and paste that value into <Text strong>Marketplace service key</Text>.</li>
-              <li>Set the Store URL to the marketplace API base URL, then fill in the tenant slug and ERP business ID.</li>
+              <li>Enter the same value in <Text strong>Sartorial Seller ID</Text>.</li>
+              <li>Set the Store URL to the marketplace API base URL and fill in the tenant slug.</li>
               <li>Leave the webhook secret blank to use the server MARKETPLACE_API_KEY, or paste the marketplace webhook secret if one was configured.</li>
             </ol>
           </div>

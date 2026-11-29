@@ -121,7 +121,7 @@ const MarketplaceDashboard = () => {
       render: (_, row) => row.config.settings?.tenant_slug || "—",
     },
     {
-      title: "ERP business ID",
+      title: "Sartorial Seller ID",
       key: "businessId",
       render: (_, row) => row.config.settings?.erp_business_id || "—",
     },
@@ -176,7 +176,7 @@ const MarketplaceDashboard = () => {
           message="Sartorial Marketplace connections"
           description={
             <span>
-              Service keys are issued by the marketplace under ERP Link.{" "}
+              Service keys are issued in Sartorial Ecommerce under Dashboard → ERP Link; New Sync Key appears after linking.{" "}
               <Link to="/store/integrations/guide">Read the credentials guide</Link> or{" "}
               <Link to="/store/integrations">manage integrations</Link>.
             </span>
