@@ -112,7 +112,7 @@ const StoreIntegrations = () => {
                 type="info"
                 showIcon
                 className="mb-4"
-                message="About the ERP Business ID / Seller ID"
+                message="About your Sartorial Seller ID"
                 description={
                   <div className="space-y-1">
                     <div>
@@ -121,12 +121,12 @@ const StoreIntegrations = () => {
                     </div>
                     {erpUserId ? (
                       <div>
-                        Your ERP user UUID is{" "}
+                        Use your ERP user UUID as your Sartorial Seller ID:{" "}
                         <Typography.Text code copyable={{ text: erpUserId }}>{erpUserId}</Typography.Text>.{" "}
                         <Button type="link" size="small" onClick={useErpUserId}>Use this ID</Button>
                       </div>
                     ) : (
-                      <div>Use an existing ERP user UUID or any stable seller ID agreed with the marketplace.</div>
+                      <div>Use an existing ERP user UUID or any stable identifier agreed with the marketplace.</div>
                     )}
                   </div>
                 }
@@ -144,10 +144,10 @@ const StoreIntegrations = () => {
                 </Form.Item>
                 <Form.Item
                   name={["settings", "erp_business_id"]}
-                  label="ERP Business ID / Seller ID"
-                  rules={[{ required: true, message: "Enter the ERP Business ID / Seller ID used in ERP Link" }]}
+                  label="Sartorial Seller ID"
+                  rules={[{ required: true, message: "Enter the Sartorial Seller ID used in ERP Link" }]}
                 >
-                  <Input placeholder="ERP-8842 or your ERP user UUID" />
+                  <Input placeholder="e.g. SELLER-8842 or your ERP user UUID" />
                 </Form.Item>
                 <p className="text-xs text-gray-500">
                   Leave the webhook secret blank to use the server MARKETPLACE_API_KEY.{" "}

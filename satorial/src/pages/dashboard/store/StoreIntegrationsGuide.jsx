@@ -49,7 +49,7 @@ const StoreIntegrationsGuide = () => (
             <ol className="list-decimal pl-6 space-y-1">
               <li>Sign in to Sartorial Ecommerce and open Dashboard → ERP Link.</li>
               <li>
-                Choose an <Text strong>ERP Business ID / Seller ID</Text> (your ERP user UUID or any stable seller ID) and
+                Choose a <Text strong>Sartorial Seller ID</Text> (your ERP user UUID or any stable identifier) and
                 select Link My ERP. The <Text code>sk_…</Text> key is shown once — copy it immediately.
               </li>
               <li>
@@ -57,7 +57,7 @@ const StoreIntegrationsGuide = () => (
                 only appears after a link exists.
               </li>
               <li>In ERP, choose platform Sartorial Marketplace and paste that value into <Text strong>Marketplace service key</Text>.</li>
-              <li>Enter the same Business ID / Seller ID in <Text strong>ERP Business ID / Seller ID</Text>.</li>
+              <li>Enter the same value in <Text strong>Sartorial Seller ID</Text>.</li>
               <li>Set the Store URL to the marketplace API base URL and fill in the tenant slug.</li>
               <li>Leave the webhook secret blank to use the server MARKETPLACE_API_KEY, or paste the marketplace webhook secret if one was configured.</li>
             </ol>

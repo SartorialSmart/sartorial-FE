@@ -121,7 +121,7 @@ const MarketplaceDashboard = () => {
       render: (_, row) => row.config.settings?.tenant_slug || "—",
     },
     {
-      title: "ERP Business ID / Seller ID",
+      title: "Sartorial Seller ID",
       key: "businessId",
       render: (_, row) => row.config.settings?.erp_business_id || "—",
     },
