@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Store,
   ShoppingCart,
+  Globe,
 } from "lucide-react";
 
 const EcommerceSideBarLayout = ({ children }) => {
@@ -16,7 +17,8 @@ const EcommerceSideBarLayout = ({ children }) => {
   const sidebarItems = [
     { icon: <LayoutGrid size={18} />, label: "Products", path: "/store/products" },
     { icon: <ShoppingCart size={18} />, label: "Orders", path: "/store/orders" },
-    { icon: <Plug size={18} />, label: "Integrations", path: "/store/integrations" },
+    { icon: <Globe size={18} />, label: "Marketplace", path: "/store/marketplace" },
+    { icon: <Plug size={18} />, label: "Integrations", path: "/store/integrations", activeOn: ["/store/integrations", "/store/integrations/guide"] },
     { icon: <Store size={18} />, label: "Store Settings", path: "/store/settings", activeOn: ["/store/settings", "/settings/storefront"] },
     { icon: <HelpCircle size={18} />, label: "Help Centre", path: "/help-centre" },
   ];

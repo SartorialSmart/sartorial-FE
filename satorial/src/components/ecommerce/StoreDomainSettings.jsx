@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Card, Input, Button, Tag, Alert, Typography, Space, message } from "antd";
 import EcommerceService from "../../services/EcommerceService";
+import { legacyStoreUrl, storefrontUrl } from "../../utils/storefrontUrls";
 
 const { Text, Paragraph } = Typography;
 
@@ -43,14 +44,21 @@ const StoreDomainSettings = ({ store, onUpdated }) => {
   return (
     <Card title="Storefront URL & Domain" className="mb-4">
       <Space direction="vertical" className="w-full" size="middle">
+        <Alert
+          type="warning"
+          showIcon
+          message="Legacy storefront settings"
+          description="New storefronts are managed in Sartorial Marketplace. This card remains for existing ERP-managed stores."
+        />
         <div>
-          <Text strong>Path mode (always works):</Text>
-          <Paragraph copyable>https://sartorialsmart.com/store/{store.store_slug}</Paragraph>
+          <Text strong>Hosted storefront (Sartorial Marketplace):</Text>
+          <Paragraph copyable>{storefrontUrl(store)}</Paragraph>
+          <Text type="secondary">Use your marketplace tenant slug if it differs from this store slug.</Text>
         </div>
         <div>
-          <Text strong>Subdomain mode (under platform domain):</Text>
-          <Paragraph copyable>{`https://${store.store_slug}.sartorialsmart.com`}</Paragraph>
-          <Text type="secondary">Requires wildcard DNS *.sartorialsmart.com → platform. No extra config needed.</Text>
+          <Text strong>Legacy path URL (alias):</Text>
+          <Paragraph copyable>{legacyStoreUrl(store)}</Paragraph>
+          <Text type="secondary">Legacy alias for existing ERP storefronts.</Text>
         </div>
         <div className="border rounded p-4 bg-gray-50">
           <Text strong>Custom domain (merchant-owned):</Text>
@@ -73,8 +81,8 @@ const StoreDomainSettings = ({ store, onUpdated }) => {
                 message="DNS setup required"
                 description={
                   <div>
-                    <div>TXT record: <Text code>{store.verification_txt_name}</Text> = <Text code>{store.domain_verification_token}</Text></div>
-                    <div>CNAME: <Text code>{store.custom_domain}</Text> → <Text code>{store.cname_target}</Text></div>
+                    <div>TXT record: <Text code copyable>{store.verification_txt_name}</Text> = <Text code copyable>{store.domain_verification_token}</Text></div>
+                    <div>CNAME: <Text code copyable>{store.custom_domain}</Text> → <Text code copyable>{store.cname_target}</Text></div>
                   </div>
                 }
               />
