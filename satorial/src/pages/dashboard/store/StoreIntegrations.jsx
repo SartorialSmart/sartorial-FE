@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Alert, Card, Form, Input, Select, Switch, Button, Table, Tag, message } from "antd";
+import { Alert, Card, Form, Input, Select, Switch, Button, Table, Tag, Typography, message } from "antd";
 import { Link } from "react-router-dom";
 import EcommerceService from "../../../services/EcommerceService";
 import EcommerceSideBarLayout from "../../../components/navs/EcommerceSideBarLayout";
+import { useAuth } from "../../../contexts/AuthContext";
 
 const PLATFORM_OPTIONS = [
   { value: "shopify", label: "Shopify" },
@@ -17,6 +18,8 @@ const StoreIntegrations = () => {
   const [form] = Form.useForm();
   const platform = Form.useWatch("platform", form) || "shopify";
   const isMarketplace = platform === "marketplace";
+  const { user } = useAuth();
+  const erpUserId = user?.id || "";
 
   const load = async () => {
     const st = await EcommerceService.listStores().catch(() => []);
@@ -27,6 +30,13 @@ const StoreIntegrations = () => {
     setErrors(Array.isArray(err) ? err : err.results || []);
   };
   useEffect(() => { load(); }, []);
+
+  const useErpUserId = () => {
+    if (!erpUserId) return;
+    form.setFieldsValue({
+      settings: { ...(form.getFieldValue("settings") || {}), erp_business_id: erpUserId },
+    });
+  };
 
   const handleCreate = async (values) => {
     try {
@@ -58,7 +68,8 @@ const StoreIntegrations = () => {
           description={
             <span>
               Shopify and WooCommerce credentials are generated in those platforms. Sartorial Marketplace service keys are
-              generated in the marketplace dashboard. <Link to="/store/integrations/guide">Open the credentials guide</Link>.
+              generated in Sartorial Ecommerce under Dashboard → ERP Link, not in this ERP admin.{" "}
+              <Link to="/store/integrations/guide">Open the credentials guide</Link>.
             </span>
           }
         />
@@ -87,11 +98,40 @@ const StoreIntegrations = () => {
             <Form.Item
               name="access_token"
               label={isMarketplace ? "Marketplace service key (sk_…)" : "Access Token (Shopify)"}
-              extra={isMarketplace ? "Generate in the marketplace dashboard under ERP Link → New Sync Key. Shown once." : undefined}
+              extra={
+                isMarketplace
+                  ? "Generate in Sartorial Ecommerce → Dashboard → ERP Link. Link My ERP shows a key once; New Sync Key appears after linking."
+                  : undefined
+              }
               rules={isMarketplace ? [{ required: true, message: "Enter the marketplace service key" }] : []}
             >
               <Input.Password />
             </Form.Item>
+            {isMarketplace && (
+              <Alert
+                type="info"
+                showIcon
+                className="mb-4"
+                message="About the ERP Business ID / Seller ID"
+                description={
+                  <div className="space-y-1">
+                    <div>
+                      This identifier is entered in Sartorial Ecommerce → ERP Link and reused here. The ERP does not generate
+                      or fetch it automatically.
+                    </div>
+                    {erpUserId ? (
+                      <div>
+                        Your ERP user UUID is{" "}
+                        <Typography.Text code copyable={{ text: erpUserId }}>{erpUserId}</Typography.Text>.{" "}
+                        <Button type="link" size="small" onClick={useErpUserId}>Use this ID</Button>
+                      </div>
+                    ) : (
+                      <div>Use an existing ERP user UUID or any stable seller ID agreed with the marketplace.</div>
+                    )}
+                  </div>
+                }
+              />
+            )}
             <Form.Item name="webhook_secret" label="Webhook secret (HMAC)"><Input.Password /></Form.Item>
             {isMarketplace && (
               <>
@@ -104,10 +144,10 @@ const StoreIntegrations = () => {
                 </Form.Item>
                 <Form.Item
                   name={["settings", "erp_business_id"]}
-                  label="ERP business ID"
-                  rules={[{ required: true, message: "Enter the ERP organization user ID" }]}
+                  label="ERP Business ID / Seller ID"
+                  rules={[{ required: true, message: "Enter the ERP Business ID / Seller ID used in ERP Link" }]}
                 >
-                  <Input placeholder="Organization user UUID" />
+                  <Input placeholder="ERP-8842 or your ERP user UUID" />
                 </Form.Item>
                 <p className="text-xs text-gray-500">
                   Leave the webhook secret blank to use the server MARKETPLACE_API_KEY.{" "}
