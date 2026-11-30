@@ -124,9 +124,28 @@ const ChatComponent = () => {
   const clientName = selectedClient
     ? `${selectedClient.first_name || ""} ${selectedClient.last_name || ""}`.trim() || "Client"
     : "Client";
-  const encodedMessage = encodeURIComponent(
-    message.trim() || `Hello ${clientName}, reaching out from ${profile?.business_name || "Sartorial Smart"}.`
-  );
+  const address = [
+    profile?.address_line1,
+    profile?.address_line2,
+    profile?.city,
+    profile?.state,
+    profile?.country,
+    profile?.postal_code,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const signatureLines = [
+    profile?.business_name || "Sartorial Smart",
+    address,
+    [profile?.business_phone && `Tel: ${profile.business_phone}`, profile?.business_email].filter(Boolean).join(" · "),
+    socialLinks.map((link) => `${link.label}: ${link.href}`).join("\n"),
+  ].filter(Boolean);
+  const emailBody = [
+    message.trim() ||
+      `Hello ${clientName}, reaching out from ${profile?.business_name || "Sartorial Smart"}.`,
+    `--\n${signatureLines.join("\n")}`,
+  ].join("\n\n");
+  const encodedMessage = encodeURIComponent(emailBody);
   const phoneDigits = digitsOnly(selectedClient?.phone_number || "");
 
   const contactActions = [
