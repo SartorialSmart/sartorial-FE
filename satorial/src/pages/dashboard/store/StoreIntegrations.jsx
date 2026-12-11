@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Card, Form, Input, Select, Switch, Button, Table, Tag, Typography, message } from "antd";
+import { Alert, Card, Form, Input, Select, Switch, Button, Table, Tag, Typography, message, Modal, Space, Popconfirm } from "antd";
 import { Link } from "react-router-dom";
 import EcommerceService from "../../../services/EcommerceService";
 import EcommerceSideBarLayout from "../../../components/navs/EcommerceSideBarLayout";
@@ -16,6 +16,10 @@ const StoreIntegrations = () => {
   const [configs, setConfigs] = useState([]);
   const [errors, setErrors] = useState([]);
   const [form] = Form.useForm();
+  const [editForm] = Form.useForm();
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [syncingId, setSyncingId] = useState(null);
   const platform = Form.useWatch("platform", form) || "shopify";
   const isMarketplace = platform === "marketplace";
   const { user } = useAuth();
@@ -54,9 +58,81 @@ const StoreIntegrations = () => {
       form.resetFields();
       load();
     } catch (e) {
-      message.error(e.response?.data?.error || JSON.stringify(e.response?.data) || "Failed");
+      const data = e.response?.data;
+      const first = data && typeof data === "object" ? Object.values(data).flat()[0] : null;
+      message.error(first || data?.error || "Failed to save integration");
     }
   };
+
+  const openEdit = (config) => {
+    setEditing(config);
+    editForm.setFieldsValue({
+      store_url: config.store_url,
+      access_token: "",
+      webhook_secret: "",
+      is_enabled: config.is_enabled,
+      sync_enabled: config.sync_enabled,
+      tenant_slug: config.settings?.tenant_slug || "",
+      erp_business_id: config.settings?.erp_business_id || "",
+    });
+  };
+
+  const handleUpdate = async (values) => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      const payload = {
+        store_url: values.store_url?.trim() || "",
+        is_enabled: values.is_enabled,
+        sync_enabled: values.sync_enabled,
+      };
+      // Blank secrets mean "keep the stored value" — never send an empty string.
+      if (values.access_token) payload.access_token = values.access_token.trim();
+      if (values.webhook_secret) payload.webhook_secret = values.webhook_secret.trim();
+      if (editing.platform === "marketplace") {
+        payload.settings = {
+          tenant_slug: values.tenant_slug?.trim() || "",
+          erp_business_id: values.erp_business_id?.trim() || "",
+        };
+      }
+      await EcommerceService.updateExternalConfig(editing.id, payload);
+      message.success("Integration updated");
+      setEditing(null);
+      load();
+    } catch (e) {
+      const data = e.response?.data;
+      const first = data && typeof data === "object" ? Object.values(data).flat()[0] : null;
+      message.error(first || data?.error || "Failed to update integration");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResync = async (config) => {
+    setSyncingId(config.id);
+    try {
+      await EcommerceService.resyncExternalConfig(config.id);
+      message.success("Sync queued — published products and stock will be pushed.");
+      load();
+    } catch (e) {
+      const data = e.response?.data;
+      message.error(data?.error || data?.detail || "Failed to queue sync");
+    } finally {
+      setSyncingId(null);
+    }
+  };
+
+  const handleDelete = async (config) => {
+    try {
+      await EcommerceService.deleteExternalConfig(config.id);
+      message.success("Integration removed");
+      load();
+    } catch {
+      message.error("Failed to remove integration");
+    }
+  };
+
+  const isMarketplaceConfig = editing?.platform === "marketplace";
 
   return (
     <EcommerceSideBarLayout>
@@ -165,9 +241,32 @@ const StoreIntegrations = () => {
             { title: "Platform", dataIndex: "platform", render: (v) => <Tag>{v}</Tag> },
             { title: "URL", dataIndex: "store_url" },
             { title: "Tenant", dataIndex: ["settings", "tenant_slug"], render: (v) => v || "—" },
+            {
+              title: "Service key",
+              key: "serviceKey",
+              render: (_, c) =>
+                c.access_token_masked ? (
+                  <Tag color="blue">{c.access_token_masked}</Tag>
+                ) : (
+                  <Tag color="red">not set</Tag>
+                ),
+            },
             { title: "Enabled", dataIndex: "is_enabled", render: (v) => v ? "Yes" : "No" },
             { title: "Sync", dataIndex: "sync_enabled", render: (v) => v ? "Yes" : "No" },
             { title: "Last synced", dataIndex: "last_synced_at", render: (v) => v ? new Date(v).toLocaleString() : "—" },
+            {
+              title: "Actions",
+              key: "actions",
+              render: (_, c) => (
+                <Space>
+                  <Button size="small" onClick={() => openEdit(c)}>Edit</Button>
+                  <Button size="small" loading={syncingId === c.id} onClick={() => handleResync(c)}>Sync now</Button>
+                  <Popconfirm title="Remove this integration?" onConfirm={() => handleDelete(c)}>
+                    <Button size="small" danger>Remove</Button>
+                  </Popconfirm>
+                </Space>
+              ),
+            },
           ]} />
         </Card>
         <Card title="Sync errors (DLQ)">
@@ -179,6 +278,46 @@ const StoreIntegrations = () => {
             { title: "Created", dataIndex: "created_at", render: (v) => v ? new Date(v).toLocaleDateString() : "—" },
           ]} />
         </Card>
+
+        <Modal
+          open={Boolean(editing)}
+          title={`Edit integration${editing ? ` — ${editing.platform}` : ""}`}
+          onCancel={() => setEditing(null)}
+          onOk={() => editForm.submit()}
+          confirmLoading={saving}
+          okText="Save changes"
+          destroyOnClose
+        >
+          <Form form={editForm} layout="vertical" onFinish={handleUpdate}>
+            <Form.Item name="store_url" label="Store URL" rules={[{ required: true }]}>
+              <Input />
+            </Form.Item>
+            <Form.Item
+              name="access_token"
+              label={isMarketplaceConfig ? "Replace service key (sk_…)" : "Replace access token"}
+              extra="Leave blank to keep the current key."
+            >
+              <Input.Password placeholder="••••••••  (unchanged)" />
+            </Form.Item>
+            <Form.Item name="webhook_secret" label="Replace webhook secret" extra="Leave blank to keep the current secret.">
+              <Input.Password placeholder="••••••••  (unchanged)" />
+            </Form.Item>
+            {isMarketplaceConfig && (
+              <>
+                <Form.Item name="tenant_slug" label="Marketplace tenant slug" rules={[{ required: true }]}>
+                  <Input />
+                </Form.Item>
+                <Form.Item name="erp_business_id" label="Sartorial Seller ID" rules={[{ required: true }]}>
+                  <Input />
+                </Form.Item>
+              </>
+            )}
+            <div className="flex gap-6">
+              <Form.Item name="is_enabled" label="Enabled" valuePropName="checked"><Switch /></Form.Item>
+              <Form.Item name="sync_enabled" label="Sync automatically" valuePropName="checked"><Switch /></Form.Item>
+            </div>
+          </Form>
+        </Modal>
       </div>
     </EcommerceSideBarLayout>
   );

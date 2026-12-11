@@ -11,12 +11,6 @@ const asArray = (value) => (Array.isArray(value) ? value : value?.results || [])
 const configStore = (config) => config?.store?.id ?? config?.store;
 const errorStore = (error) => error?.store?.id ?? error?.store ?? error?.store_id;
 
-const maskServiceKey = (token) => {
-  const value = String(token || "");
-  if (!value) return "Not set";
-  return value.includes("•") ? value : "sk_••••••••";
-};
-
 const MarketplaceDashboard = () => {
   const [stores, setStores] = useState([]);
   const [configs, setConfigs] = useState([]);
@@ -109,11 +103,15 @@ const MarketplaceDashboard = () => {
     {
       title: "Service key",
       key: "serviceKey",
-      render: (_, row) => (
-        <Tag color={row.config.access_token ? "blue" : "red"}>
-          {maskServiceKey(row.config.access_token)}
-        </Tag>
-      ),
+      render: (_, row) => {
+        // access_token is write-only on the API; the masked value is what we get.
+        const masked = row.config.access_token_masked;
+        return (
+          <Tag color={masked ? "blue" : "red"}>
+            {masked ? `Service key: ${masked}` : "Service key: not set"}
+          </Tag>
+        );
+      },
     },
     {
       title: "Marketplace tenant",
