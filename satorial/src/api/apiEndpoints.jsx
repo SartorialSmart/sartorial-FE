@@ -447,6 +447,7 @@ export const API = {
       LIST: "/ecommerce/external-configs/",
       CREATE: "/ecommerce/external-configs/",
       DETAIL: (id) => `/ecommerce/external-configs/${id}/`,
+      RESYNC: (id) => `/ecommerce/external-configs/${id}/resync/`,
     },
     SYNC_ERRORS: {
       LIST: "/ecommerce/sync-errors/",

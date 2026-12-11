@@ -126,6 +126,10 @@ const EcommerceService = {
     const res = await axiosInstance.delete(API.ECOMMERCE.EXTERNAL.DETAIL(id));
     return res.data;
   },
+  resyncExternalConfig: async (id) => {
+    const res = await axiosInstance.post(API.ECOMMERCE.EXTERNAL.RESYNC(id));
+    return res.data;
+  },
   // Sync errors
   listSyncErrors: async (params) => {
     const res = await axiosInstance.get(API.ECOMMERCE.SYNC_ERRORS.LIST, { params });
