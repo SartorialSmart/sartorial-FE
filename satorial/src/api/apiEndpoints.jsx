@@ -423,6 +423,9 @@ export const API = {
     INVENTORY_CATEGORIES: {
       LIST: "/ecommerce/inventory-categories/",
     },
+    INVENTORY_SYNC: {
+      QUEUE: "/ecommerce/inventory-sync/",
+    },
     VARIANTS: {
       CREATE: (productId) => `/ecommerce/products/${productId}/variants/`,
       DETAIL: (id) => `/ecommerce/variants/${id}/`,

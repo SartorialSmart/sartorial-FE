@@ -83,6 +83,15 @@ const EcommerceService = {
     const res = await axiosInstance.get(API.ECOMMERCE.INVENTORY_CATEGORIES.LIST, { params });
     return res.data;
   },
+  // Ready-to-list: completed production inventory → storefront products
+  readyToList: async (params = {}) => {
+    const res = await axiosInstance.get(API.ECOMMERCE.INVENTORY_SYNC.QUEUE, { params });
+    return res.data;
+  },
+  pullInventoryToStorefront: async (data = {}) => {
+    const res = await axiosInstance.post(API.ECOMMERCE.INVENTORY_SYNC.QUEUE, data);
+    return res.data;
+  },
   // Storefront (public, but uses same axiosInstance with optional auth)
   catalog: async (params) => {
     const res = await axiosInstance.get(API.ECOMMERCE.STOREFRONT.CATALOG, { params });
