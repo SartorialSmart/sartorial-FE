@@ -15,8 +15,10 @@ import {
   UserPlus,
   X,
   ChevronDown,
+  ListChecks,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
 import ProductionService from "../../services/ProductionService";
 import AddProductionOrderFormModal from "../modals/formModals/AddProductionOrderFormModal";
 import AssignProductionModal from "../allocationModals/AssignProductionModal";
@@ -64,6 +66,8 @@ const ProductionOrderList = ({ searchTerm }) => {
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showQAModal, setShowQAModal] = useState(false);
   const [showInventoryModal, setShowInventoryModal] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [markingReady, setMarkingReady] = useState(false);
 
   const dropdownRefs = useRef([]);
   const buttonRefs = useRef([]);
@@ -183,6 +187,44 @@ const ProductionOrderList = ({ searchTerm }) => {
       totalUnits,
     };
   }, [orders]);
+
+  const eligibleOrders = useMemo(
+    () =>
+      filteredOrders.filter(
+        (o) => o.status === "Completed" && o.finished_inventory && !o.ready_to_list
+      ),
+    [filteredOrders]
+  );
+
+  const allEligibleSelected =
+    eligibleOrders.length > 0 &&
+    eligibleOrders.every((o) => selectedIds.includes(o.id));
+
+  const toggleSelectAll = () => {
+    setSelectedIds(allEligibleSelected ? [] : eligibleOrders.map((o) => o.id));
+  };
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleReadyToList = async () => {
+    if (!selectedIds.length) return;
+    setMarkingReady(true);
+    try {
+      const res = await ProductionService.markReadyToList({ ids: selectedIds });
+      toast.success(`${res.updated} order(s) marked ready to list`);
+      setSelectedIds([]);
+      await fetchOrders();
+    } catch (e) {
+      const data = e?.response?.data;
+      toast.error(data?.error || "Failed to mark orders ready to list");
+    } finally {
+      setMarkingReady(false);
+    }
+  };
 
   const handleExport = () => {
       const csvContent = [
@@ -335,6 +377,16 @@ const ProductionOrderList = ({ searchTerm }) => {
             <span className="font-bold text-gray-900">{filteredOrders.length}</span> of{" "}
             <span className="font-bold text-gray-900">{orders.length}</span> production orders
           </p>
+          {canManage && selectedIds.length > 0 && (
+            <button
+              onClick={handleReadyToList}
+              disabled={markingReady}
+              className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors text-sm font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ListChecks size={16} />
+              {markingReady ? "Marking..." : `Ready To List (${selectedIds.length})`}
+            </button>
+          )}
         </div>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -376,6 +428,16 @@ const ProductionOrderList = ({ searchTerm }) => {
               <table className="w-full">
                 <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200">
                   <tr>
+                    <th className="p-3 w-10">
+                      <input
+                        type="checkbox"
+                        title="Select completed orders with finished inventory"
+                        className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        checked={allEligibleSelected}
+                        onChange={toggleSelectAll}
+                        disabled={!canManage || eligibleOrders.length === 0}
+                      />
+                    </th>
                     <th className="p-3 text-left text-xs font-bold text-gray-900 uppercase tracking-wider">
                       Production Order
                     </th>
@@ -410,6 +472,29 @@ const ProductionOrderList = ({ searchTerm }) => {
                         key={order.id}
                         className="hover:bg-blue-50/40 transition-colors"
                       >
+                        <td className="px-3 py-3">
+                          <input
+                            type="checkbox"
+                            title={
+                              order.ready_to_list
+                                ? "Already flagged for the storefront"
+                                : order.status !== "Completed"
+                                ? "Only completed orders can be listed"
+                                : !order.finished_inventory
+                                ? "Complete the order into inventory first"
+                                : "Select to mark ready to list"
+                            }
+                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            checked={selectedIds.includes(order.id)}
+                            onChange={() => toggleSelect(order.id)}
+                            disabled={
+                              !canManage ||
+                              order.status !== "Completed" ||
+                              !order.finished_inventory ||
+                              order.ready_to_list
+                            }
+                          />
+                        </td>
                         <td className="px-3 py-3">
                           <Link
                             to={`/production/detail/${order.id}`}
@@ -472,11 +557,18 @@ const ProductionOrderList = ({ searchTerm }) => {
                           </span>
                         </td>
                         <td className="px-3 py-3">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${getProductionOrderStatusStyle(order.status)}`}
-                          >
-                            {order.status || "Pending"}
-                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${getProductionOrderStatusStyle(order.status)}`}
+                            >
+                              {order.status || "Pending"}
+                            </span>
+                            {order.ready_to_list && (
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200">
+                                Ready to list
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-3 py-3">
                           <button
