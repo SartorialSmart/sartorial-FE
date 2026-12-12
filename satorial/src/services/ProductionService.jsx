@@ -52,6 +52,13 @@ const ProductionService = {
   getDashboard: (params = {}) =>
     apiGet(API.PRODUCTION_MANAGEMENT.ORDERS.DASHBOARD, { params }),
 
+  /**
+   * Flag completed orders as ready to list on the storefront (or unflag with
+   * ready: false). Payload: { ids: [orderId], ready: true }
+   */
+  markReadyToList: (payload) =>
+    apiPost(API.PRODUCTION_MANAGEMENT.ORDERS.READY_TO_LIST, payload),
+
   // The production orders assigned to the current (staff) user.
   getMyAssignments: (params = {}) =>
     apiGet(API.PRODUCTION_MANAGEMENT.ASSIGNMENTS.MY, { params }),

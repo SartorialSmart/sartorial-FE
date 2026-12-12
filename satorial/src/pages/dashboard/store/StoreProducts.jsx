@@ -197,7 +197,7 @@ const StoreProducts = () => {
           title={`Products — ${store.store_name}`}
           extra={
             <Space>
-              <Button onClick={openSync}>Sync from production</Button>
+              <Button onClick={openSync}>Sync From ERP</Button>
               <Button
                 type="primary"
                 onClick={() => {
@@ -223,6 +223,25 @@ const StoreProducts = () => {
                 title: "Actions",
                 render: (_, rec) => (
                   <Space>
+                    {rec.status !== "published" && (
+                      <Button
+                        type="primary"
+                        ghost
+                        onClick={async () => {
+                          try {
+                            await EcommerceService.updateProduct(rec.id, { status: "published" });
+                            message.success("Published - it is now live on your storefront");
+                            refreshProducts();
+                          } catch (e) {
+                            message.error(
+                              e.response?.data?.error || e.response?.data?.detail || "Failed to publish product",
+                            );
+                          }
+                        }}
+                      >
+                        Publish
+                      </Button>
+                    )}
                     <Button
                       onClick={() => {
                         setEditing(rec);
@@ -263,7 +282,7 @@ const StoreProducts = () => {
         <Modal
           open={syncOpen}
           onCancel={() => setSyncOpen(false)}
-          title="Ready to list from production"
+          title="Ready to list from ERP"
           okText={queue?.total_items ? `Pull ${queue.total_units} unit(s) into drafts` : "Nothing to pull"}
           okButtonProps={{ disabled: !queue?.total_items, loading: pulling }}
           onOk={pullIntoStorefront}
@@ -278,7 +297,7 @@ const StoreProducts = () => {
               type="info"
               showIcon
               message="No completed production inventory waiting to be listed."
-              description="Finished goods appear here once a production order is completed into inventory and isn't linked to a storefront product yet."
+              description="Orders marked Ready To List in Production Orders appear here once their finished goods are in inventory and not yet linked to a storefront product."
             />
           ) : (
             <div className="space-y-3">
