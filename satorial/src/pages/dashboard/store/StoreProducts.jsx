@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, Table, Button, Tag, Space, message, Modal, Alert, Typography, Spin } from "antd";
 import { ShopOutlined } from "@ant-design/icons";
 import EcommerceService from "../../../services/EcommerceService";
@@ -25,6 +25,10 @@ const StoreProducts = () => {
   const [loadError, setLoadError] = useState(null);
   const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [queue, setQueue] = useState(null);
+  const [queueLoading, setQueueLoading] = useState(false);
+  const [pulling, setPulling] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -76,6 +80,39 @@ const StoreProducts = () => {
     } catch (e) {
       console.error("[StoreProducts] refresh failed:", e.response?.data || e);
       message.error("Failed to refresh products");
+    }
+  };
+
+  const openSync = async () => {
+    setSyncOpen(true);
+    setQueue(null);
+    setQueueLoading(true);
+    try {
+      const data = await EcommerceService.readyToList();
+      setQueue(data);
+    } catch (e) {
+      console.error("[StoreProducts] ready-to-list failed:", e.response?.data || e);
+      message.error(e.response?.data?.error || "Failed to load the ready-to-list queue");
+      setSyncOpen(false);
+    } finally {
+      setQueueLoading(false);
+    }
+  };
+
+  const pullIntoStorefront = async () => {
+    setPulling(true);
+    try {
+      const res = await EcommerceService.pullInventoryToStorefront({ store: store.id });
+      message.success(
+        `Pulled ${res.created_variants} variant(s) into ${res.created_products} new draft product(s)`,
+      );
+      setSyncOpen(false);
+      await refreshProducts();
+    } catch (e) {
+      console.error("[StoreProducts] inventory pull failed:", e.response?.data || e);
+      message.error(e.response?.data?.error || "Failed to pull inventory into the storefront");
+    } finally {
+      setPulling(false);
     }
   };
 
@@ -159,15 +196,18 @@ const StoreProducts = () => {
         <Card
           title={`Products — ${store.store_name}`}
           extra={
-            <Button
-              type="primary"
-              onClick={() => {
-                setEditing(null);
-                setOpen(true);
-              }}
-            >
-              Add product to {store.store_name}
-            </Button>
+            <Space>
+              <Button onClick={openSync}>Sync from production</Button>
+              <Button
+                type="primary"
+                onClick={() => {
+                  setEditing(null);
+                  setOpen(true);
+                }}
+              >
+                Add product to {store.store_name}
+              </Button>
+            </Space>
           }
         >
           <Table
@@ -219,6 +259,53 @@ const StoreProducts = () => {
               await refreshProducts();
             }}
           />
+        </Modal>
+        <Modal
+          open={syncOpen}
+          onCancel={() => setSyncOpen(false)}
+          title="Ready to list from production"
+          okText={queue?.total_items ? `Pull ${queue.total_units} unit(s) into drafts` : "Nothing to pull"}
+          okButtonProps={{ disabled: !queue?.total_items, loading: pulling }}
+          onOk={pullIntoStorefront}
+          width={640}
+        >
+          {queueLoading ? (
+            <div className="flex justify-center py-8">
+              <Spin />
+            </div>
+          ) : !queue?.items?.length ? (
+            <Alert
+              type="info"
+              showIcon
+              message="No completed production inventory waiting to be listed."
+              description="Finished goods appear here once a production order is completed into inventory and isn't linked to a storefront product yet."
+            />
+          ) : (
+            <div className="space-y-3">
+              <Text type="secondary">
+                {queue.total_items} item(s) · {queue.total_units} unit(s) ready to pull
+              </Text>
+              {queue.items.map((item) => (
+                <div key={`${item.item_name}-${item.category || ""}`} className="border rounded p-3">
+                  <div className="flex items-center justify-between">
+                    <Text strong>{item.item_name}</Text>
+                    {item.category && <Tag>{item.category}</Tag>}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {item.sizes.map((size) => (
+                      <Tag key={size.inventory_id} color="blue">
+                        {size.size} · {size.quantity} pcs
+                        {size.selling_price ? ` · ${size.selling_price} ${store.currency || ""}` : ""}
+                      </Tag>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <Text type="secondary" className="text-xs">
+                Products are created as drafts so you can review price, images and description before publishing.
+              </Text>
+            </div>
+          )}
         </Modal>
       </div>
     </EcommerceSideBarLayout>
