@@ -62,6 +62,12 @@ const ProductionService = {
   // The production orders assigned to the current (staff) user.
   getMyAssignments: (params = {}) =>
     apiGet(API.PRODUCTION_MANAGEMENT.ASSIGNMENTS.MY, { params }),
+  /**
+   * Upload a finished-product image (multipart FormData with an `image` file).
+   * Returns { url } - the Cloudinary URL stored on the order/inventory.
+   */
+  uploadImage: (formData) =>
+    apiPost(API.PRODUCTION_MANAGEMENT.ORDERS.UPLOAD_IMAGE, formData),
 
   // ---------------------------------------------------------------------------
   // Assignments

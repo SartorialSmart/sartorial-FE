@@ -21,9 +21,8 @@ const AddProductionOrderWizard = ({ onClose }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [assignOpen, setAssignOpen] = useState(false);
-  const [orderRefreshKey, setOrderRefreshKey] = useState(0);
 
-  const handleCreated = async (created) => {
+  const handleCreated = async () => {
     // AddProductionOrderForm calls onClose without payload; we need order id.
     // It creates via ProductionService.createOrder internally, but doesn't return.
     // Instead, we fetch latest orders to get the created one.
@@ -51,17 +50,12 @@ const AddProductionOrderWizard = ({ onClose }) => {
     setStep(2);
   };
 
-  const handleMeasurementsNext = async ({ gender_target, size_category, measurement_unit, measurements }) => {
+  const handleMeasurementsNext = async (payload) => {
     if (!order?.id) return;
     setLoading(true);
     setError("");
     try {
-      const updated = await ProductionService.updateMeasurements(order.id, {
-        gender_target,
-        size_category,
-        measurement_unit,
-        measurements,
-      });
+      const updated = await ProductionService.updateMeasurements(order.id, payload);
       setOrder(updated);
       setStep(3);
     } catch (e) {
@@ -90,7 +84,11 @@ const AddProductionOrderWizard = ({ onClose }) => {
 
   const isStepDone = (id) => {
     if (id === 1) return !!order;
-    if (id === 2) return !!order?.measurements && Object.keys(order.measurements || {}).length > 0;
+    if (id === 2)
+      return (
+        Object.keys(order?.size_measurements || {}).length > 0 ||
+        Object.keys(order?.measurements || {}).length > 0
+      );
     if (id === 3) return order?.status !== "Pending";
     return false;
   };
@@ -127,6 +125,8 @@ const AddProductionOrderWizard = ({ onClose }) => {
           initialSize={order.size_category || ""}
           initialUnit={order.measurement_unit || "cm"}
           initialMeasurements={order.measurements || {}}
+          initialSizeMeasurements={order.size_measurements || {}}
+          sizeLines={order.size_lines || []}
           onBack={() => setStep(1)}
           onNext={handleMeasurementsNext}
           loading={loading}
@@ -139,7 +139,7 @@ const AddProductionOrderWizard = ({ onClose }) => {
             <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2"><Users size={20} className="text-blue-600" /> Assign Staff (Step 3)</h3>
             <p className="text-sm text-gray-500 mt-1">Existing production assign flow — perfect, preserved. Assign quantities to staff; order moves to In Progress.</p>
             <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg text-sm">
-              <p className="font-medium text-gray-900">{order.title} • {order.total_quantity} units • {order.gender_target} / {order.size_category || "No size"}</p>
+              <p className="font-medium text-gray-900">{order.title} • {order.total_quantity} units • {order.gender_target} / {(order.size_lines || []).length ? order.size_lines.map((l) => `${l.size}×${l.quantity}`).join(", ") : order.size_category || "No size"}</p>
               <p className="text-gray-500 mt-1">Status: {order.status} • Assigned: {(order.assignments || []).length} staff</p>
             </div>
             <div className="mt-4 flex gap-3">

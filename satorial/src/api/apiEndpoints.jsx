@@ -342,6 +342,7 @@ export const API = {
       UPDATE: (id) => `/production/orders/${id}/`,
       DELETE: (id) => `/production/orders/${id}/`,
       READY_TO_LIST: "/production/orders/ready-to-list/",
+      UPLOAD_IMAGE: "/production/orders/upload-image/",
       DASHBOARD: "/production/dashboard/",
     },
 

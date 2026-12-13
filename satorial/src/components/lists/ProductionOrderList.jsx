@@ -232,7 +232,7 @@ const ProductionOrderList = ({ searchTerm }) => {
         ...filteredOrders.map((order) => [
           `"${order.title || ""}"`,
           `"${order.category_name || order.category || ""}"`,
-          `"${getSizeLabel(order.size_category)}"`,
+          `"${(order.size_lines || []).length ? order.size_lines.map((l) => `${l.size}x${l.quantity}`).join(" ") : getSizeLabel(order.size_category)}"`,
           `"${order.status || ""}"`,
         order.total_quantity,
         `${getProductionProgress(order)}%`,
@@ -524,12 +524,14 @@ const ProductionOrderList = ({ searchTerm }) => {
                         <td className="px-3 py-3">
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${
-                              order.size_category
+                              order.size_category || (order.size_lines || []).length
                                 ? "bg-blue-50 text-blue-700 border-blue-200"
                                 : "bg-gray-50 text-gray-400 border-gray-200"
                             }`}
                           >
-                            {getSizeLabel(order.size_category)}
+                            {(order.size_lines || []).length
+                              ? order.size_lines.map((l) => `${l.size}×${l.quantity}`).join(", ")
+                              : getSizeLabel(order.size_category)}
                           </span>
                         </td>
                         <td className="px-3 py-3">
