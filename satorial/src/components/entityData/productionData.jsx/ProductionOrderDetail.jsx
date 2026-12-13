@@ -380,14 +380,16 @@ const ProductionOrderDetail = () => {
           <span className="text-xs font-normal text-gray-500 ml-2">(measurements lifted from client flow • assign preserved • materials from Inventory)</span>
         </h2>
         {(() => {
-          const hasMeasurements = order?.measurements && Object.keys(order.measurements || {}).length > 0;
+          const hasMeasurements =
+            (order?.measurements && Object.keys(order.measurements || {}).length > 0) ||
+            Object.keys(order?.size_measurements || {}).length > 0;
           const hasAssignments = Array.isArray(assignments) && assignments.length > 0;
           const mats = Array.isArray(order?.materials) ? order.materials : [];
           const hasMaterials = mats.length > 0;
           const hasDispensed = mats.some((m) => m.status === "dispensed");
           const steps = [
             { key: "order", label: "Order Created", icon: Factory, done: true, desc: order?.title || "Production order created" },
-            { key: "measure", label: "Measurements", icon: Ruler, done: !!hasMeasurements, desc: hasMeasurements ? `${order.gender_target || "Unisex"} • ${order.size_category || "No size"} • ${Object.keys(order.measurements).length} measures` : "Measurements not yet taken" },
+            { key: "measure", label: "Measurements", icon: Ruler, done: !!hasMeasurements, desc: hasMeasurements ? `${order.gender_target || "Unisex"} • ${(order.size_lines || []).length ? order.size_lines.map((l) => `${l.size}×${l.quantity}`).join(", ") : order.size_category || "No size"} • ${Object.keys(order.size_measurements || {}).length || Object.keys(order.measurements || {}).length} measures` : "Measurements not yet taken" },
             { key: "assign", label: "Staff Assigned", icon: Users, done: !!hasAssignments, desc: hasAssignments ? `${assignments.length} staff • ${assignments.reduce((s,a)=>s+Number(a.assigned_quantity||0),0)} units` : "No staff assigned yet" },
             { key: "material", label: "Materials Dispensed", icon: Package, done: !!hasDispensed, desc: hasMaterials ? `${mats.length} items • ${hasDispensed ? "dispensed" : "planned"} • per-unit ₦${Number(order.material_cost_per_unit||0).toLocaleString()}` : "No materials in BOM yet" },
           ];
@@ -426,7 +428,7 @@ const ProductionOrderDetail = () => {
               {order?.gender_target || "Unisex"}
             </span>
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
-              <Award size={12} /> {order?.size_category || "No size"}
+              <Award size={12} /> {(order?.size_lines || []).length ? order.size_lines.map((l) => `${l.size}×${l.quantity}`).join(", ") : order?.size_category || "No size"}
             </span>
             <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600 border border-gray-200">
               {order?.measurement_unit || "cm"}
