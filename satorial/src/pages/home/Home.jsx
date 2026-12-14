@@ -25,6 +25,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Logo from '../../assets/images/Logo.png';
+import SubscriptionService from '../../services/SubscriptionService';
 
 const FadeInWhenVisible = ({ children, delay = 0, className = '' }) => {
   const ref = useRef(null);
@@ -43,6 +44,88 @@ const FadeInWhenVisible = ({ children, delay = 0, className = '' }) => {
   );
 };
 
+const FALLBACK_PRICING_PLANS = [
+  {
+    name: 'Starter',
+    price: 'Free',
+    period: '',
+    description: 'Perfect for individual tailors and small shops',
+    features: [
+      'Up to 50 clients',
+      'Basic order management',
+      'Expense tracking',
+      '1 staff member',
+      'Email support',
+    ],
+    cta: 'Get Started Free',
+    highlighted: false,
+  },
+  {
+    name: 'Professional',
+    price: '\u20A615,000',
+    period: '/month',
+    description: 'For growing fashion businesses',
+    features: [
+      'Unlimited clients',
+      'Advanced order tracking',
+      'Full inventory management',
+      'Up to 10 staff members',
+      'Reports & analytics',
+      'Payroll management',
+      'Priority support',
+    ],
+    cta: 'Start Free Trial',
+    highlighted: true,
+  },
+  {
+    name: 'Enterprise',
+    price: 'Custom',
+    period: '',
+    description: 'For large fashion houses and chains',
+    features: [
+      'Everything in Professional',
+      'Unlimited staff',
+      'Custom integrations',
+      'Dedicated account manager',
+      'On-site training',
+      'API access',
+      'SLA guarantee',
+    ],
+    cta: 'Contact Sales',
+    highlighted: false,
+  },
+];
+
+// Presentation mapping for plans authored in the admin panel. The card design
+// below is unchanged - it just renders whatever the API returns.
+const planPriceLabel = (plan) => {
+  if (plan.price_label) return plan.price_label;
+  if (plan.is_free || Number(plan.price) === 0) return 'Free';
+  const symbol = (plan.currency || 'NGN').toUpperCase() === 'NGN' ? '₦' : `${plan.currency} `;
+  return `${symbol}${Number(plan.price).toLocaleString()}`;
+};
+
+const mapPublicPlan = (plan) => ({
+  name: plan.name,
+  price: planPriceLabel(plan),
+  period:
+    plan.is_free || plan.price_label || Number(plan.price) === 0
+      ? ''
+      : plan.interval === 'yearly'
+        ? '/year'
+        : '/month',
+  description: plan.description,
+  features: Array.isArray(plan.features) ? plan.features : [],
+  cta:
+    plan.cta_label ||
+    (plan.is_free
+      ? 'Get Started Free'
+      : Number(plan.trial_days) > 0
+        ? 'Start Free Trial'
+        : 'Get Started'),
+  highlighted: Boolean(plan.is_recommended),
+});
+
 const LandingPage = () => {
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -52,6 +135,24 @@ const LandingPage = () => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const [pricingPlans, setPricingPlans] = useState(FALLBACK_PRICING_PLANS);
+
+  useEffect(() => {
+    let cancelled = false;
+    SubscriptionService.getPlans()
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : data?.results || [];
+        if (list.length > 0) setPricingPlans(list.map(mapPublicPlan));
+      })
+      .catch(() => {
+        // Keep the fallback cards when the pricing API is unreachable.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (user) {
@@ -166,57 +267,7 @@ const LandingPage = () => {
     { text: 'Real-time business overview', icon: Zap },
   ];
 
-  const pricingPlans = [
-    {
-      name: 'Starter',
-      price: 'Free',
-      period: '',
-      description: 'Perfect for individual tailors and small shops',
-      features: [
-        'Up to 50 clients',
-        'Basic order management',
-        'Expense tracking',
-        '1 staff member',
-        'Email support',
-      ],
-      cta: 'Get Started Free',
-      highlighted: false,
-    },
-    {
-      name: 'Professional',
-      price: '\u20A615,000',
-      period: '/month',
-      description: 'For growing fashion businesses',
-      features: [
-        'Unlimited clients',
-        'Advanced order tracking',
-        'Full inventory management',
-        'Up to 10 staff members',
-        'Reports & analytics',
-        'Payroll management',
-        'Priority support',
-      ],
-      cta: 'Start Free Trial',
-      highlighted: true,
-    },
-    {
-      name: 'Enterprise',
-      price: 'Custom',
-      period: '',
-      description: 'For large fashion houses and chains',
-      features: [
-        'Everything in Professional',
-        'Unlimited staff',
-        'Custom integrations',
-        'Dedicated account manager',
-        'On-site training',
-        'API access',
-        'SLA guarantee',
-      ],
-      cta: 'Contact Sales',
-      highlighted: false,
-    },
-  ];
+
 
   return (
     <div className='min-h-screen bg-white'>

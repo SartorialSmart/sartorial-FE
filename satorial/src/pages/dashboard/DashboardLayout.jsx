@@ -59,6 +59,7 @@ const getDashboardItems = (stats) => [
     icon: <Users size={24} />,
     img: PATTERN_1,
     button_link: "/client/client-dashboard",
+    module: "clients",
     color: "from-blue-500 to-blue-600",
     bgColor: "bg-blue-500/10",
     borderColor: "border-blue-200",
@@ -71,6 +72,7 @@ const getDashboardItems = (stats) => [
     icon: <Archive size={24} />,
     img: PATTERN_2,
     button_link: "/order/order-dashboard",
+    module: "orders",
     color: "from-purple-500 to-purple-600",
     bgColor: "bg-purple-500/10",
     borderColor: "border-purple-200",
@@ -83,6 +85,7 @@ const getDashboardItems = (stats) => [
     icon: <Receipt size={24} />,
     img: PATTERN_6,
     button_link: "/accounting/bills-list",
+    module: "accounting",
     color: "from-emerald-500 to-emerald-600",
     bgColor: "bg-emerald-500/10",
     borderColor: "border-emerald-200",
@@ -95,6 +98,7 @@ const getDashboardItems = (stats) => [
     icon: <Users size={24} />,
     img: PATTERN_3,
     button_link: "/staff/staff-list",
+    module: "staff",
     color: "from-green-500 to-green-600",
     bgColor: "bg-green-500/10",
     borderColor: "border-green-200",
@@ -107,6 +111,7 @@ const getDashboardItems = (stats) => [
     icon: <Clock size={24} />,
     img: PATTERN_5,
     button_link: "/reports/reports/dashboard",
+    module: "reports",
     color: "from-orange-500 to-orange-600",
     bgColor: "bg-orange-500/10",
     borderColor: "border-orange-200",
@@ -119,6 +124,7 @@ const getDashboardItems = (stats) => [
     icon: <DollarSign size={24} />,
     img: PATTERN_6,
     button_link: "/expenses/overview",
+    module: "expenses",
     color: "from-indigo-500 to-indigo-600",
     bgColor: "bg-indigo-500/10",
     borderColor: "border-indigo-200",
@@ -131,6 +137,7 @@ const getDashboardItems = (stats) => [
     icon: <Box size={24} />,
     img: PATTERN_1,
     button_link: "/inventory/list/overview",
+    module: "inventory",
     color: "from-pink-500 to-pink-600",
     bgColor: "bg-pink-500/10",
     borderColor: "border-pink-200",
@@ -143,6 +150,7 @@ const getDashboardItems = (stats) => [
     icon: <Factory size={24} />,
     img: PATTERN_5,
     button_link: "/production/dashboard",
+    module: "production",
     color: "from-cyan-500 to-teal-600",
     bgColor: "bg-cyan-500/10",
     borderColor: "border-cyan-200",
@@ -155,6 +163,7 @@ const getDashboardItems = (stats) => [
     icon: <Box size={24} />,
     img: PATTERN_6,
     button_link: "/store/products",
+    module: "ecommerce",
     color: "from-fuchsia-500 to-pink-600",
     bgColor: "bg-pink-500/10",
     borderColor: "border-pink-200",
@@ -167,6 +176,7 @@ const getDashboardItems = (stats) => [
     icon: <Calendar size={24} />,
     img: PATTERN_2,
     button_link: "/subscriptions/panel",
+    module: "subscriptions",
     color: "from-teal-500 to-teal-600",
     bgColor: "bg-teal-500/10",
     borderColor: "border-teal-200",
@@ -179,6 +189,7 @@ const getDashboardItems = (stats) => [
     icon: <Settings size={24} />,
     img: PATTERN_3,
     button_link: "/settings",
+    module: "settings",
     color: "from-gray-500 to-gray-600",
     bgColor: "bg-gray-500/10",
     borderColor: "border-gray-200",
@@ -189,7 +200,7 @@ const getDashboardItems = (stats) => [
 
 const DashboardLayout = () => {
   const { user, fetchAuthenticatedUser } = useAuth();
-  const { subscription } = useSubscription();
+  const { subscription, usage } = useSubscription();
   const isAdmin = isAdminRole(user?.role);
   const navigate = useNavigate();
   const [currentTime, setCurrentTime] = useState("");
@@ -344,6 +355,7 @@ const DashboardLayout = () => {
       icon: <ClipboardList size={24} />,
       img: PATTERN_2,
       button_link: "/order/my-orders",
+    module: "orders",
       color: "from-indigo-500 to-indigo-600",
       bgColor: "bg-indigo-500/10",
       borderColor: "border-indigo-200",
@@ -355,7 +367,7 @@ const DashboardLayout = () => {
   // Single source of truth for view permission: reuse canViewModule. Empty /
   // missing staff_permissions denies (except the always-available My Orders
   // workspace). Admins bypass filtering entirely.
-  const visibleItems = isAdmin
+  const permissionItems = isAdmin
     ? allItems
     : allItems.filter(
         (item) =>
@@ -365,6 +377,21 @@ const DashboardLayout = () => {
             ? canViewModule(user, "billing") || canViewModule(user, "vendors")
             : canViewModule(user, VIEW_KEY_MAP[item.button_link]))
       );
+
+  // Plan module gating (authored in the admin panel). Empty list = all modules.
+  // Subscription and Settings stay reachable so users can always upgrade or
+  // manage their account.
+  const planModules = Array.isArray(usage?.modules)
+    ? usage.modules
+    : subscription?.plan?.modules || [];
+  const ALWAYS_VISIBLE_MODULES = ["subscriptions", "settings"];
+  const visibleItems = permissionItems.filter(
+    (item) =>
+      !item.module ||
+      planModules.length === 0 ||
+      ALWAYS_VISIBLE_MODULES.includes(item.module) ||
+      planModules.includes(item.module)
+  );
 
   return (
     <div className="min-h-screen bg-gray-50">
