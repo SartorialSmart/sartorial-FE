@@ -10,10 +10,13 @@ import {
 } from "lucide-react";
 import PropTypes from "prop-types";
 import ClientService from "../../../services/ClientService";
+import ImageEditorModal from "../../modals/ImageEditorModal";
 
 const ClientDesignsInfo = ({ clientId }) => {
   const [designs, setDesigns] = useState([]);
   const [newDesigns, setNewDesigns] = useState([]);
+  const [editQueue, setEditQueue] = useState([]);
+  const [editingFile, setEditingFile] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -48,15 +51,33 @@ const ClientDesignsInfo = ({ clientId }) => {
   };
 
   const processFiles = (files) => {
-    if (files.length > 0) {
-      const newFiles = Array.from(files).map((file) => ({
-        file,
-        preview: URL.createObjectURL(file),
-        description: "",
-      }));
-      setNewDesigns((prev) => [...prev, ...newFiles]);
+    const images = Array.from(files).filter((file) => file.type.startsWith("image/"));
+    if (images.length === 0) return;
+    setShowConfirmation(false);
+    setEditQueue(images);
+    setEditingFile(images[0]);
+  };
+
+  const advanceQueue = (added) => {
+    const remaining = editQueue.slice(1);
+    setEditQueue(remaining);
+    setEditingFile(remaining[0] ?? null);
+    if (remaining.length === 0 && (added || newDesigns.length > 0)) {
       setShowConfirmation(true);
     }
+  };
+
+  const handleEditApply = (editedFile) => {
+    setNewDesigns((prev) => [
+      ...prev,
+      { file: editedFile, preview: URL.createObjectURL(editedFile), description: "" },
+    ]);
+    advanceQueue(true);
+  };
+
+  const handleEditCancel = () => {
+    // Skip this image and continue with the rest of the batch.
+    advanceQueue(false);
   };
 
   const handleDragOver = (event) => {
@@ -412,6 +433,17 @@ const ClientDesignsInfo = ({ clientId }) => {
           </div>
         </div>
       )}
+
+      <ImageEditorModal
+        file={editingFile}
+        open={!!editingFile}
+        title={
+          editQueue.length > 1 ? `Edit design image (${editQueue.length} left)` : "Edit design image"
+        }
+        initialMaxDimension={1600}
+        onCancel={handleEditCancel}
+        onApply={handleEditApply}
+      />
     </div>
   );
 };
