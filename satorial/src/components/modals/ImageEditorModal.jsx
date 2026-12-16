@@ -262,13 +262,16 @@ const ImageEditorModal = ({
       x: (container.width - fitted.width) / 2,
       y: (container.height - fitted.height) / 2,
     };
+    // Inset the initial selection so the crop handles are fully visible and grabbable.
+    const insetX = Math.min(fitted.width * 0.08, 48);
+    const insetY = Math.min(fitted.height * 0.08, 48);
     setZoom(1);
     setOffset(nextOffset);
     setCrop({
-      x: Math.max(0, nextOffset.x),
-      y: Math.max(0, nextOffset.y),
-      w: Math.min(container.width, fitted.width),
-      h: Math.min(container.height, fitted.height),
+      x: Math.max(0, nextOffset.x) + insetX,
+      y: Math.max(0, nextOffset.y) + insetY,
+      w: Math.max(1, fitted.width - insetX * 2),
+      h: Math.max(1, fitted.height - insetY * 2),
     });
   }, [natural.width, natural.height, container.width, container.height, sessionKey]);
 
@@ -355,6 +358,14 @@ const ImageEditorModal = ({
             current.crop
           )
         );
+      } else if (drag.mode === "move") {
+        const bounds = cropBoundsFor(current.offset, current.imageSize, current.container);
+        setCrop(
+          clampCropToBounds(
+            { ...drag.crop, x: drag.crop.x + dx, y: drag.crop.y + dy },
+            bounds
+          )
+        );
       } else {
         const bounds = cropBoundsFor(current.offset, current.imageSize, current.container);
         setCrop(resizeCropWithinBounds(drag.crop, dx, dy, drag.mode, aspect, bounds));
@@ -377,6 +388,18 @@ const ImageEditorModal = ({
       mode: "pan",
       startX: event.clientX,
       startY: event.clientY,
+      offset: { ...offset },
+    };
+  };
+
+  const beginMove = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragRef.current = {
+      mode: "move",
+      startX: event.clientX,
+      startY: event.clientY,
+      crop: { ...crop },
       offset: { ...offset },
     };
   };
@@ -567,7 +590,7 @@ const ImageEditorModal = ({
             <div className="absolute inset-0 cursor-move" onPointerDown={beginPan} />
             {crop.w > 0 && (
               <div
-                className="pointer-events-none absolute border border-white/90"
+                className="absolute cursor-move border-2 border-white/90"
                 style={{
                   left: crop.x,
                   top: crop.y,
@@ -575,8 +598,9 @@ const ImageEditorModal = ({
                   height: crop.h,
                   boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.55)",
                 }}
+                onPointerDown={beginMove}
               >
-                <div className="absolute inset-0">
+                <div className="pointer-events-none absolute inset-0">
                   <div className="absolute left-1/3 top-0 h-full w-px bg-white/30" />
                   <div className="absolute left-2/3 top-0 h-full w-px bg-white/30" />
                   <div className="absolute left-0 top-1/3 h-px w-full bg-white/30" />
@@ -586,7 +610,7 @@ const ImageEditorModal = ({
                   <span
                     key={handle}
                     onPointerDown={(event) => beginResize(event, handle)}
-                    className={`pointer-events-auto absolute h-3.5 w-3.5 rounded-sm border-2 border-blue-600 bg-white shadow ${HANDLE_STYLES[handle]}`}
+                    className={`absolute h-4 w-4 rounded-sm border-2 border-blue-600 bg-white shadow-md ${HANDLE_STYLES[handle]}`}
                   />
                 ))}
               </div>
