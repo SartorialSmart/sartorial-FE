@@ -8,6 +8,7 @@ import LocationService from "../../../services/LocationService";
 import SuccessModal from "../../modals/SuccessModal";
 import { extractErrorMessage } from "../../../../utils/errorUtils";
 import { isAdminRole } from "../../../utils/permissions";
+import ImageEditorModal from "../../modals/ImageEditorModal";
 import { PRODUCTION_PRIORITIES, SIZE_CATEGORIES } from "../../../constants/productionConstants";
 
 const getTodayDateString = () => {
@@ -46,6 +47,7 @@ const AddProductionOrderForm = ({ onClose, onCreated, onCreatedFallback }) => {
   const [errors, setErrors] = useState({});
   const [sizeQuantities, setSizeQuantities] = useState({});
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [pendingImage, setPendingImage] = useState(null);
   const fileInputRef = useRef(null);
 
   const selectedSizes = SIZE_CATEGORIES.filter((s) => s.value in sizeQuantities);
@@ -68,7 +70,7 @@ const AddProductionOrderForm = ({ onClose, onCreated, onCreatedFallback }) => {
     setSizeQuantities((prev) => ({ ...prev, [value]: qty }));
   };
 
-  const handleImageUpload = async (e) => {
+  const handleImageSelect = (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -78,7 +80,12 @@ const AddProductionOrderForm = ({ onClose, onCreated, onCreatedFallback }) => {
       setIsErrorModalOpen(true);
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    setPendingImage(file);
+  };
+
+  const handleImageApply = async (editedFile) => {
+    setPendingImage(null);
+    if (editedFile.size > 5 * 1024 * 1024) {
       setErrorTitle("Error");
       setErrorMessage("Image must be 5MB or smaller.");
       setIsErrorModalOpen(true);
@@ -87,7 +94,7 @@ const AddProductionOrderForm = ({ onClose, onCreated, onCreatedFallback }) => {
     setUploadingImage(true);
     try {
       const data = new FormData();
-      data.append("image", file);
+      data.append("image", editedFile);
       const uploaded = await ProductionService.uploadImage(data);
       setFormData((prev) => ({ ...prev, image_url: uploaded.url || "" }));
     } catch (err) {
@@ -490,7 +497,7 @@ const AddProductionOrderForm = ({ onClose, onCreated, onCreatedFallback }) => {
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={handleImageUpload}
+              onChange={handleImageSelect}
             />
             <div className="flex items-center gap-3">
               <button
@@ -553,6 +560,15 @@ const AddProductionOrderForm = ({ onClose, onCreated, onCreatedFallback }) => {
           isError={true}
         />
       )}
+
+      <ImageEditorModal
+        file={pendingImage}
+        open={!!pendingImage}
+        title="Edit product image"
+        initialMaxDimension={1600}
+        onCancel={() => setPendingImage(null)}
+        onApply={handleImageApply}
+      />
     </div>
   );
 };

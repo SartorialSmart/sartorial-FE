@@ -5,6 +5,7 @@ import { useClient } from "../../../contexts/ClientContext";
 import SuccessModal from "../../modals/SuccessModal";
 import PropTypes from "prop-types";
 import { extractErrorMessage } from "../../../../utils/errorUtils";
+import ImageEditorModal from "../../modals/ImageEditorModal";
 
 // Add these constants at the top
 const MAX_FILE_SIZE = 1024 * 1024; // 1MB in bytes
@@ -13,6 +14,9 @@ const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/jpg"];
 const AddClientDesignsForm = ({ onClose, onBack, clientId }) => {
   const [designs, setDesigns] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [editQueue, setEditQueue] = useState([]);
+  const [acceptedFiles, setAcceptedFiles] = useState([]);
+  const [editingFile, setEditingFile] = useState(null);
   const [modal, setModal] = useState({
     show: false,
     title: "",
@@ -22,87 +26,19 @@ const AddClientDesignsForm = ({ onClose, onBack, clientId }) => {
 
   const { refreshClients } = useClient();
 
-  const compressImage = async (file) => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = (event) => {
-        const img = new Image();
-        img.src = event.target.result;
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          let width = img.width;
-          let height = img.height;
-
-          // Calculate new dimensions while maintaining aspect ratio
-          if (width > 1200) {
-            height *= 1200 / width;
-            width = 1200;
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
-
-          canvas.toBlob(
-            (blob) => {
-              resolve(
-                new File([blob], file.name, {
-                  type: "image/jpeg",
-                  lastModified: Date.now(),
-                })
-              );
-            },
-            "image/jpeg",
-            0.6 // compression quality
-          );
-        };
-      };
-    });
-  };
-
-  const validateFile = (file) => {
+  const validateFileType = (file) => {
     if (!ALLOWED_TYPES.includes(file.type)) {
       throw new Error("Invalid file type. Only JPG and PNG files are allowed.");
     }
-    if (file.size > MAX_FILE_SIZE) {
-      throw new Error("File size too large. Maximum size is 1MB.");
-    }
-    return true;
   };
 
-  const handleFileUpload = async (event) => {
-    const files = Array.from(event.target.files);
-    if (files.length === 0) return;
-
-    if (!clientId) {
-      setModal({
-        show: true,
-        title: "Upload Failed",
-        message: "Client ID is missing. Please refresh and try again.",
-        isError: true,
-      });
-      return;
-    }
-
+  const uploadDesigns = async (files) => {
+    setLoading(true);
     try {
-      // Validate and compress files
-      const processedFiles = await Promise.all(
-        files.map(async (file) => {
-          validateFile(file);
-          return await compressImage(file);
-        })
-      );
-
-      setLoading(true);
-
-      // Create FormData with client ID
       const formData = new FormData();
-      processedFiles.forEach((file) => formData.append("images", file));
+      files.forEach((file) => formData.append("images", file));
       formData.append("client", clientId);
 
-      // Use your existing service method
       const uploadedImages = await ClientService.uploadStyleImage(formData);
 
       // Use backend's returned images for preview
@@ -142,9 +78,71 @@ const AddClientDesignsForm = ({ onClose, onBack, clientId }) => {
       });
     } finally {
       setLoading(false);
-      // Clear the file input
-      event.target.value = "";
     }
+  };
+
+  const advanceQueue = (accepted) => {
+    const remaining = editQueue.slice(1);
+    setEditQueue(remaining);
+    setEditingFile(remaining[0] ?? null);
+    if (remaining.length === 0) {
+      setAcceptedFiles([]);
+      if (accepted.length > 0) void uploadDesigns(accepted);
+    }
+  };
+
+  const handleFileUpload = (event) => {
+    const files = Array.from(event.target.files);
+    event.target.value = "";
+    if (files.length === 0) return;
+
+    if (!clientId) {
+      setModal({
+        show: true,
+        title: "Upload Failed",
+        message: "Client ID is missing. Please refresh and try again.",
+        isError: true,
+      });
+      return;
+    }
+
+    try {
+      files.forEach(validateFileType);
+    } catch (error) {
+      setModal({
+        show: true,
+        title: "Upload Failed",
+        message: error.message,
+        isError: true,
+      });
+      return;
+    }
+
+    setAcceptedFiles([]);
+    setEditQueue(files);
+    setEditingFile(files[0]);
+  };
+
+  const handleEditApply = (editedFile) => {
+    if (editedFile.size > MAX_FILE_SIZE) {
+      setModal({
+        show: true,
+        title: "Upload Failed",
+        message: "File size too large. Maximum size is 1MB. Reduce the dimensions and try again.",
+        isError: true,
+      });
+      advanceQueue(acceptedFiles);
+      return;
+    }
+    const accepted = [...acceptedFiles, editedFile];
+    setAcceptedFiles(accepted);
+    advanceQueue(accepted);
+  };
+
+  const handleEditCancel = () => {
+    setEditQueue([]);
+    setEditingFile(null);
+    setAcceptedFiles([]);
   };
 
   const handleSave = () => {
@@ -323,6 +321,17 @@ const AddClientDesignsForm = ({ onClose, onBack, clientId }) => {
           buttonText={modal.isError ? "Try Again" : "Continue"}
         />
       )}
+
+      <ImageEditorModal
+        file={editingFile}
+        open={!!editingFile}
+        title={
+          editQueue.length > 1 ? `Edit design image (${editQueue.length} left)` : "Edit design image"
+        }
+        initialMaxDimension={1200}
+        onCancel={handleEditCancel}
+        onApply={handleEditApply}
+      />
     </>
   );
 };
