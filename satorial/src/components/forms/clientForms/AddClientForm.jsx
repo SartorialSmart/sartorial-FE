@@ -158,6 +158,37 @@ const AddClientForm = ({ onNext, onClose }) => {
     return isValid;
   };
 
+  const findExistingClientByEmail = async (email) => {
+    if (!email) return null;
+    const response = await ClientService.getClients();
+    const clients = Array.isArray(response) ? response : response?.results || [];
+    const normalized = email.trim().toLowerCase();
+    return (
+      clients.find(
+        (client) => (client.email || "").trim().toLowerCase() === normalized
+      ) || null
+    );
+  };
+
+  const syncClientAddress = async (clientId, existingAddresses = []) => {
+    const addressData = {
+      client: clientId,
+      house_number: formData.house_number,
+      street: formData.street,
+      city: formData.city,
+      state: formData.state,
+      country: formData.country,
+      postal_code: formData.postal_code,
+    };
+
+    const existing = existingAddresses.find((address) => address?.id);
+    if (existing) {
+      await ClientService.updateClientAddress(existing.id, addressData);
+    } else {
+      await ClientService.createClientAddress(addressData);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!validateForm()) {
       toast.warning("Please fill in all required fields or fix invalid entries (highlighted in red).");
@@ -173,23 +204,33 @@ const AddClientForm = ({ onNext, onClose }) => {
       });
 
       console.log("[AddClientForm] Sending FormData keys:", [...formDataToSend.keys()]);
-      const createdClient = await ClientService.createClient(formDataToSend);
-      console.log("[AddClientForm] Response:", createdClient);
 
-      if (createdClient?.id) {
-        // setClientId(createdClient.id); // clientId is not used
+      let client = null;
+      let existingAddresses = [];
+      try {
+        client = await ClientService.createClient(formDataToSend);
+      } catch (createError) {
+        // A previous onboarding attempt may have already created this client
+        // before failing on a later step. Resume with the existing profile
+        // instead of dead-ending on the "already exists" error.
+        const existing = await findExistingClientByEmail(formData.email);
+        if (!existing) throw createError;
+        toast.info(
+          "A profile with this email already exists - continuing onboarding with it."
+        );
+        client = await ClientService.updateClient(
+          existing.id,
+          formDataToSend,
+          true
+        );
+        existingAddresses = Array.isArray(existing.addresses)
+          ? existing.addresses
+          : [];
+      }
+      console.log("[AddClientForm] Client:", client);
 
-        const addressData = {
-          client: createdClient.id,
-          house_number: formData.house_number,
-          street: formData.street,
-          city: formData.city,
-          state: formData.state,
-          country: formData.country,
-          postal_code: formData.postal_code,
-        };
-
-        await ClientService.createClientAddress(addressData);
+      if (client?.id) {
+        await syncClientAddress(client.id, existingAddresses);
 
         // Clear all stored form data
         Object.keys(initialFormData).forEach((key) => {
@@ -216,7 +257,7 @@ const AddClientForm = ({ onNext, onClose }) => {
         });
         setPreview(null);
 
-        onNext(createdClient.id, formData.gender, formData.measurement_unit);
+        onNext(client.id, formData.gender, formData.measurement_unit);
       }
 
       refreshClients();

@@ -27,6 +27,7 @@ export const API = {
     MEASUREMENTS: {
       CREATE: "/client/measurements/",
       LIST: "/client/measurements/",
+      BY_CLIENT: (clientId) => `/client/measurements/${clientId}/`,
       DETAIL: (measurementId) => `/client/measurements/${measurementId}/`,
     },
     STYLE_IMAGES: {

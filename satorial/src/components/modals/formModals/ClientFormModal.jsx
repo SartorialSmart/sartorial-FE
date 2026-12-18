@@ -74,7 +74,9 @@ const ClientFormModal = ({ isOpen, onClose }) => {
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
               <h2 className="text-xl font-semibold text-gray-900">Add New Client</h2>
               <button
-                onClick={handleClose}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleClose();
+          }}
                 className="p-2 hover:bg-gray-100 rounded-full transition-colors"
               >
                 <X size={20} className="text-gray-500" />

@@ -22,18 +22,33 @@ const ASPECT_OPTIONS = [
   { label: "9:16", value: 9 / 16 },
 ];
 
-const HANDLE_STYLES = {
-  nw: "left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize",
-  ne: "right-0 top-0 translate-x-1/2 -translate-y-1/2 cursor-nesw-resize",
-  sw: "left-0 bottom-0 -translate-x-1/2 translate-y-1/2 cursor-nesw-resize",
-  se: "right-0 bottom-0 translate-x-1/2 translate-y-1/2 cursor-nwse-resize",
-  n: "left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 cursor-ns-resize",
-  s: "left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2 cursor-ns-resize",
-  w: "left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize",
-  e: "right-0 top-1/2 translate-x-1/2 -translate-y-1/2 cursor-ew-resize",
+const HANDLE_CURSORS = {
+  nw: "cursor-nwse-resize",
+  se: "cursor-nwse-resize",
+  ne: "cursor-nesw-resize",
+  sw: "cursor-nesw-resize",
+  n: "cursor-ns-resize",
+  s: "cursor-ns-resize",
+  e: "cursor-ew-resize",
+  w: "cursor-ew-resize",
 };
 
-const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+const HANDLE_DOTS = {
+  nw: "h-3 w-3 rounded-sm border-2 border-blue-600 bg-white",
+  ne: "h-3 w-3 rounded-sm border-2 border-blue-600 bg-white",
+  sw: "h-3 w-3 rounded-sm border-2 border-blue-600 bg-white",
+  se: "h-3 w-3 rounded-sm border-2 border-blue-600 bg-white",
+  n: "h-1.5 w-6 rounded-full bg-blue-600",
+  s: "h-1.5 w-6 rounded-full bg-blue-600",
+  e: "h-6 w-1.5 rounded-full bg-blue-600",
+  w: "h-6 w-1.5 rounded-full bg-blue-600",
+};
+
+const clamp = (value, min, max) => {
+  const low = Math.min(min, max);
+  const high = Math.max(min, max);
+  return Math.min(Math.max(value, low), high);
+};
 
 const outputTypeFor = (mimeType) => {
   if (mimeType === "image/png") return "image/png";
@@ -63,18 +78,20 @@ const loadImageElement = (src) =>
 const canvasToBlob = (canvas, type, quality) =>
   new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 
-const cropBoundsFor = (offset, imageSize, container) => ({
+const cropBoundsFor = (offset, imageSize, stage) => ({
   left: Math.max(0, offset.x),
   top: Math.max(0, offset.y),
-  right: Math.min(container.width, offset.x + imageSize.width),
-  bottom: Math.min(container.height, offset.y + imageSize.height),
+  right: Math.min(stage.width, offset.x + imageSize.width),
+  bottom: Math.min(stage.height, offset.y + imageSize.height),
 });
 
 const clampCropToBounds = (crop, bounds) => {
   const maxWidth = Math.max(1, bounds.right - bounds.left);
   const maxHeight = Math.max(1, bounds.bottom - bounds.top);
-  const width = clamp(crop.w, Math.min(MIN_CROP, maxWidth), maxWidth);
-  const height = clamp(crop.h, Math.min(MIN_CROP, maxHeight), maxHeight);
+  const minWidth = Math.min(MIN_CROP, maxWidth);
+  const minHeight = Math.min(MIN_CROP, maxHeight);
+  const width = clamp(crop.w || minWidth, minWidth, maxWidth);
+  const height = clamp(crop.h || minHeight, minHeight, maxHeight);
   return {
     x: clamp(crop.x, bounds.left, bounds.right - width),
     y: clamp(crop.y, bounds.top, bounds.bottom - height),
@@ -83,94 +100,130 @@ const clampCropToBounds = (crop, bounds) => {
   };
 };
 
-const clampOffset = (offset, imageSize, container, crop) => {
+const clampOffset = (offset, imageSize, stage, crop) => {
   let x;
   let y;
-  if (imageSize.width >= container.width) {
-    x = clamp(offset.x, container.width - imageSize.width, 0);
+  if (imageSize.width >= stage.width) {
+    x = clamp(offset.x, stage.width - imageSize.width, 0);
   } else {
-    x = (container.width - imageSize.width) / 2;
+    x = (stage.width - imageSize.width) / 2;
   }
-  if (imageSize.height >= container.height) {
-    y = clamp(offset.y, container.height - imageSize.height, 0);
+  if (imageSize.height >= stage.height) {
+    y = clamp(offset.y, stage.height - imageSize.height, 0);
   } else {
-    y = (container.height - imageSize.height) / 2;
+    y = (stage.height - imageSize.height) / 2;
   }
-  // Keep the crop selection inside the image.
+  // Keep the crop selection covered by the image.
   x = clamp(x, crop.x + crop.w - imageSize.width, crop.x);
   y = clamp(y, crop.y + crop.h - imageSize.height, crop.y);
   return { x, y };
 };
 
-const resizeCrop = (start, dx, dy, handle, ratio, displayWidth, displayHeight) => {
-  if (ratio) {
-    const anchorX = handle.includes("w") ? start.x + start.w : start.x;
-    const anchorY = handle.includes("n") ? start.y + start.h : start.y;
-    const pointerX = (handle.includes("w") ? start.x : start.x + start.w) + dx;
-    const pointerY = (handle.includes("n") ? start.y : start.y + start.h) + dy;
-    const availableX = handle.includes("w") ? anchorX : displayWidth - anchorX;
-    const availableY = handle.includes("n") ? anchorY : displayHeight - anchorY;
-
-    let width = Math.max(Math.abs(pointerX - anchorX), Math.abs(pointerY - anchorY) * ratio);
-    width = clamp(width, Math.min(MIN_CROP, availableX, availableY * ratio), Math.min(availableX, availableY * ratio));
-    const height = width / ratio;
-
-    return {
-      x: handle.includes("w") ? anchorX - width : anchorX,
-      y: handle.includes("n") ? anchorY - height : anchorY,
-      w: width,
-      h: height,
-    };
-  }
+const resizeCrop = (start, dx, dy, handle, ratio, stageWidth, stageHeight) => {
+  const west = handle.includes("w");
+  const east = handle.includes("e");
+  const north = handle.includes("n");
+  const south = handle.includes("s");
 
   let left = start.x;
   let top = start.y;
   let right = start.x + start.w;
   let bottom = start.y + start.h;
 
-  if (handle.includes("w")) left = clamp(start.x + dx, 0, right - MIN_CROP);
-  if (handle.includes("e")) right = clamp(start.x + start.w + dx, left + MIN_CROP, displayWidth);
-  if (handle.includes("n")) top = clamp(start.y + dy, 0, bottom - MIN_CROP);
-  if (handle.includes("s")) bottom = clamp(start.y + start.h + dy, top + MIN_CROP, displayHeight);
+  if (ratio) {
+    const anchorX = west ? right : left;
+    const anchorY = north ? bottom : top;
+    const pointerX = (west ? left : right) + dx;
+    const pointerY = (north ? top : bottom) + dy;
+    const maxWidth = west ? anchorX : stageWidth - anchorX;
+    const maxHeight = north ? anchorY : stageHeight - anchorY;
+    const limit = Math.min(maxWidth, maxHeight * ratio);
+    if (limit <= 0) return { ...start };
+    let width = Math.max(
+      Math.abs(pointerX - anchorX),
+      Math.abs(pointerY - anchorY) * ratio
+    );
+    width = clamp(width, Math.min(MIN_CROP, limit), limit);
+    const height = width / ratio;
+    return {
+      x: west ? anchorX - width : anchorX,
+      y: north ? anchorY - height : anchorY,
+      w: width,
+      h: height,
+    };
+  }
 
-  return { x: left, y: top, w: right - left, h: bottom - top };
+  if (west) left = clamp(start.x + dx, 0, right - MIN_CROP);
+  if (east) right = clamp(start.x + start.w + dx, left + MIN_CROP, stageWidth);
+  if (north) top = clamp(start.y + dy, 0, bottom - MIN_CROP);
+  if (south) bottom = clamp(start.y + start.h + dy, top + MIN_CROP, stageHeight);
+
+  return {
+    x: left,
+    y: top,
+    w: Math.max(1, right - left),
+    h: Math.max(1, bottom - top),
+  };
 };
 
 const resizeCropWithinBounds = (start, dx, dy, handle, ratio, bounds) => {
-  const displayWidth = bounds.right - bounds.left;
-  const displayHeight = bounds.bottom - bounds.top;
-  const local = { x: start.x - bounds.left, y: start.y - bounds.top, w: start.w, h: start.h };
-  const resized = resizeCrop(local, dx, dy, handle, ratio, displayWidth, displayHeight);
-  return { x: resized.x + bounds.left, y: resized.y + bounds.top, w: resized.w, h: resized.h };
+  const stageWidth = bounds.right - bounds.left;
+  const stageHeight = bounds.bottom - bounds.top;
+  const local = {
+    x: start.x - bounds.left,
+    y: start.y - bounds.top,
+    w: start.w,
+    h: start.h,
+  };
+  const resized = resizeCrop(local, dx, dy, handle, ratio, stageWidth, stageHeight);
+  return clampCropToBounds(
+    {
+      x: resized.x + bounds.left,
+      y: resized.y + bounds.top,
+      w: resized.w,
+      h: resized.h,
+    },
+    bounds
+  );
 };
 
-const fitCropToAspect = (crop, ratio, displayWidth, displayHeight) => {
+const fitCropToAspect = (crop, ratio, stageWidth, stageHeight) => {
   const centerX = crop.x + crop.w / 2;
   const centerY = crop.y + crop.h / 2;
   let width = crop.w;
   let height = width / ratio;
-  if (height > displayHeight) {
-    height = displayHeight;
+  if (height > stageHeight) {
+    height = stageHeight;
     width = height * ratio;
   }
-  if (width > displayWidth) {
-    width = displayWidth;
+  if (width > stageWidth) {
+    width = stageWidth;
     height = width / ratio;
   }
   return {
-    x: clamp(centerX - width / 2, 0, displayWidth - width),
-    y: clamp(centerY - height / 2, 0, displayHeight - height),
+    x: clamp(centerX - width / 2, 0, stageWidth - width),
+    y: clamp(centerY - height / 2, 0, stageHeight - height),
     w: width,
     h: height,
   };
 };
 
 const fitCropToAspectWithinBounds = (crop, ratio, bounds) => {
-  const displayWidth = bounds.right - bounds.left;
-  const displayHeight = bounds.bottom - bounds.top;
-  const local = { x: crop.x - bounds.left, y: crop.y - bounds.top, w: crop.w, h: crop.h };
-  const fitted = fitCropToAspect(local, ratio, displayWidth, displayHeight);
-  return { x: fitted.x + bounds.left, y: fitted.y + bounds.top, w: fitted.w, h: fitted.h };
+  const stageWidth = bounds.right - bounds.left;
+  const stageHeight = bounds.bottom - bounds.top;
+  const local = {
+    x: crop.x - bounds.left,
+    y: crop.y - bounds.top,
+    w: crop.w,
+    h: crop.h,
+  };
+  const fitted = fitCropToAspect(local, ratio, stageWidth, stageHeight);
+  return {
+    x: fitted.x + bounds.left,
+    y: fitted.y + bounds.top,
+    w: fitted.w,
+    h: fitted.h,
+  };
 };
 
 const ImageEditorModal = ({
@@ -183,7 +236,7 @@ const ImageEditorModal = ({
 }) => {
   const [imageUrl, setImageUrl] = useState("");
   const [natural, setNatural] = useState({ width: 0, height: 0 });
-  const [container, setContainer] = useState({ width: 0, height: 0 });
+  const [stage, setStage] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [crop, setCrop] = useState({ x: 0, y: 0, w: 0, h: 0 });
@@ -193,27 +246,32 @@ const ImageEditorModal = ({
   const [lockOutput, setLockOutput] = useState(true);
   const [sessionKey, setSessionKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
 
-  const containerRef = useRef(null);
+  const stageRef = useRef(null);
+  const stageObserverRef = useRef(null);
   const dragRef = useRef(null);
   const urlsRef = useRef([]);
-  const stateRef = useRef({});
+  const fittedSessionRef = useRef(-1);
   const zoomHandlerRef = useRef(null);
 
   const baseScale = useMemo(() => {
-    if (!natural.width || !natural.height || !container.width || !container.height) return 1;
-    return Math.min(container.width / natural.width, container.height / natural.height);
-  }, [natural, container]);
+    if (!natural.width || !natural.height || !stage.width || !stage.height) {
+      return 1;
+    }
+    return Math.min(stage.width / natural.width, stage.height / natural.height);
+  }, [natural, stage]);
 
   const displayScale = baseScale * zoom;
 
   const imageSize = useMemo(
-    () => ({ width: natural.width * displayScale, height: natural.height * displayScale }),
+    () => ({
+      width: natural.width * displayScale,
+      height: natural.height * displayScale,
+    }),
     [natural, displayScale]
   );
-
-  stateRef.current = { offset, crop, imageSize, container };
 
   useEffect(
     () => () => {
@@ -232,48 +290,89 @@ const ImageEditorModal = ({
     if (!file) return;
     const url = trackUrl(URL.createObjectURL(file));
     setImageUrl(url);
+    setNatural({ width: 0, height: 0 });
+    setCrop({ x: 0, y: 0, w: 0, h: 0 });
     setAspect(null);
     setError("");
-    setSessionKey((key) => key + 1);
     loadImageElement(url)
-      .then((image) => setNatural({ width: image.naturalWidth, height: image.naturalHeight }))
+      .then((image) =>
+        setNatural({ width: image.naturalWidth, height: image.naturalHeight })
+      )
       .catch(() => setError("This image could not be loaded."));
   }, [file, trackUrl]);
 
-  useEffect(() => {
-    const node = containerRef.current;
-    if (!node || !open) return;
-    const update = () =>
-      setContainer({
+  // Measure the stage as soon as it mounts (a plain effect can run before the
+  // modal mounts its content, leaving the stage at 0 forever).
+  const setStageNode = useCallback((node) => {
+    stageObserverRef.current?.disconnect();
+    stageObserverRef.current = null;
+    stageRef.current = node;
+    if (!node) return;
+    const measure = () =>
+      setStage({
         width: node.clientWidth || 640,
         height: node.clientHeight || 360,
       });
-    update();
-    const observer = new ResizeObserver(update);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [open]);
+    stageObserverRef.current = observer;
+  }, []);
 
   useEffect(() => {
-    if (!natural.width || !natural.height || !container.width || !container.height) return;
-    const scale = Math.min(container.width / natural.width, container.height / natural.height);
-    const fitted = { width: natural.width * scale, height: natural.height * scale };
-    const nextOffset = {
-      x: (container.width - fitted.width) / 2,
-      y: (container.height - fitted.height) / 2,
+    if (!open) return;
+    const onResize = () => {
+      const node = stageRef.current;
+      if (node) {
+        setStage({
+          width: node.clientWidth || 640,
+          height: node.clientHeight || 360,
+        });
+      }
     };
-    // Inset the initial selection so the crop handles are fully visible and grabbable.
-    const insetX = Math.min(fitted.width * 0.08, 48);
-    const insetY = Math.min(fitted.height * 0.08, 48);
-    setZoom(1);
-    setOffset(nextOffset);
-    setCrop({
-      x: Math.max(0, nextOffset.x) + insetX,
-      y: Math.max(0, nextOffset.y) + insetY,
-      w: Math.max(1, fitted.width - insetX * 2),
-      h: Math.max(1, fitted.height - insetY * 2),
-    });
-  }, [natural.width, natural.height, container.width, container.height, sessionKey]);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [open]);
+
+  // Fit the whole image inside the stage once per session; afterwards only
+  // re-clamp so a window resize never destroys the user's selection.
+  useEffect(() => {
+    if (!natural.width || !natural.height || !stage.width || !stage.height) {
+      return;
+    }
+    const scale = Math.min(stage.width / natural.width, stage.height / natural.height);
+    const fitted = { width: natural.width * scale, height: natural.height * scale };
+
+    if (fittedSessionRef.current !== sessionKey) {
+      fittedSessionRef.current = sessionKey;
+      const nextOffset = {
+        x: (stage.width - fitted.width) / 2,
+        y: (stage.height - fitted.height) / 2,
+      };
+      // Inset the initial selection so it can be moved in every direction.
+      const insetX = Math.min(fitted.width * 0.08, 48);
+      const insetY = Math.min(fitted.height * 0.08, 48);
+      setZoom(1);
+      setOffset(nextOffset);
+      setCrop({
+        x: Math.max(0, nextOffset.x) + insetX,
+        y: Math.max(0, nextOffset.y) + insetY,
+        w: Math.max(1, fitted.width - insetX * 2),
+        h: Math.max(1, fitted.height - insetY * 2),
+      });
+      return;
+    }
+
+    const nextImageSize = {
+      width: natural.width * scale * zoom,
+      height: natural.height * scale * zoom,
+    };
+    const bounds = cropBoundsFor(offset, nextImageSize, stage);
+    const nextCrop = clampCropToBounds(crop, bounds);
+    setCrop(nextCrop);
+    setOffset(clampOffset(offset, nextImageSize, stage, nextCrop));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [natural.width, natural.height, stage.width, stage.height, sessionKey]);
 
   const naturalCrop = useMemo(() => {
     if (!displayScale || !crop.w || !crop.h) return { width: 0, height: 0 };
@@ -317,17 +416,17 @@ const ImageEditorModal = ({
       x: anchorPoint.x - (anchorPoint.x - offset.x) * ratio,
       y: anchorPoint.y - (anchorPoint.y - offset.y) * ratio,
     };
-    const bounds = cropBoundsFor(nextOffset, nextImageSize, container);
+    const bounds = cropBoundsFor(nextOffset, nextImageSize, stage);
     const nextCrop = clampCropToBounds(crop, bounds);
     setZoom(clamped);
-    setOffset(clampOffset(nextOffset, nextImageSize, container, nextCrop));
+    setOffset(clampOffset(nextOffset, nextImageSize, stage, nextCrop));
     setCrop(nextCrop);
   };
 
   zoomHandlerRef.current = applyZoom;
 
   useEffect(() => {
-    const node = containerRef.current;
+    const node = stageRef.current;
     if (!node || !open) return;
     const onWheel = (event) => {
       event.preventDefault();
@@ -341,84 +440,86 @@ const ImageEditorModal = ({
     return () => node.removeEventListener("wheel", onWheel);
   }, [open, zoom]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerMove = (event) => {
-      const drag = dragRef.current;
-      if (!drag) return;
-      const dx = event.clientX - drag.startX;
-      const dy = event.clientY - drag.startY;
-      const current = stateRef.current;
-      if (drag.mode === "pan") {
-        setOffset(
-          clampOffset(
-            { x: drag.offset.x + dx, y: drag.offset.y + dy },
-            current.imageSize,
-            current.container,
-            current.crop
-          )
-        );
-      } else if (drag.mode === "move") {
-        const bounds = cropBoundsFor(current.offset, current.imageSize, current.container);
-        setCrop(
-          clampCropToBounds(
-            { ...drag.crop, x: drag.crop.x + dx, y: drag.crop.y + dy },
-            bounds
-          )
-        );
-      } else {
-        const bounds = cropBoundsFor(current.offset, current.imageSize, current.container);
-        setCrop(resizeCropWithinBounds(drag.crop, dx, dy, drag.mode, aspect, bounds));
-      }
-    };
-    const onPointerUp = () => {
-      dragRef.current = null;
-    };
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
-    return () => {
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
-    };
-  }, [open, aspect]);
-
-  const beginPan = (event) => {
-    event.preventDefault();
-    dragRef.current = {
-      mode: "pan",
-      startX: event.clientX,
-      startY: event.clientY,
-      offset: { ...offset },
-    };
-  };
-
-  const beginMove = (event) => {
+  const beginDrag = (event, mode) => {
+    if (event.button != null && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is unavailable (e.g. synthetic events); the drag
+      // still works while the pointer stays over the element.
+    }
     dragRef.current = {
-      mode: "move",
+      mode,
+      pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       crop: { ...crop },
       offset: { ...offset },
+      imageSize: { ...imageSize },
+      stage: { ...stage },
     };
+    setDragging(true);
   };
 
-  const beginResize = (event, handle) => {
-    event.preventDefault();
-    event.stopPropagation();
-    dragRef.current = {
-      mode: handle,
-      startX: event.clientX,
-      startY: event.clientY,
-      crop: { ...crop },
-    };
+  const onDragMove = (event) => {
+    const drag = dragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+
+    if (drag.mode === "pan") {
+      setOffset(
+        clampOffset(
+          { x: drag.offset.x + dx, y: drag.offset.y + dy },
+          drag.imageSize,
+          drag.stage,
+          drag.crop
+        )
+      );
+      return;
+    }
+
+    const bounds = cropBoundsFor(drag.offset, drag.imageSize, drag.stage);
+    if (drag.mode === "move") {
+      setCrop(
+        clampCropToBounds(
+          { ...drag.crop, x: drag.crop.x + dx, y: drag.crop.y + dy },
+          bounds
+        )
+      );
+    } else {
+      setCrop(
+        resizeCropWithinBounds(drag.crop, dx, dy, drag.mode, aspect, bounds)
+      );
+    }
   };
+
+  const endDrag = (event) => {
+    const drag = dragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Already released.
+    }
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  const dragHandlers = (mode) => ({
+    onPointerDown: (event) => beginDrag(event, mode),
+    onPointerMove: onDragMove,
+    onPointerUp: endDrag,
+    onPointerCancel: endDrag,
+    onLostPointerCapture: endDrag,
+  });
 
   const applyAspect = (value) => {
     setAspect(value);
     if (!value) return;
-    const bounds = cropBoundsFor(offset, imageSize, container);
+    const bounds = cropBoundsFor(offset, imageSize, stage);
     setCrop(fitCropToAspectWithinBounds(crop, value, bounds));
   };
 
@@ -445,8 +546,12 @@ const ImageEditorModal = ({
       const blob = await canvasToBlob(canvas, mimeType, OUTPUT_QUALITY);
       if (!blob) throw new Error("Rotation failed");
       const rotatedUrl = trackUrl(URL.createObjectURL(blob));
-      await loadImageElement(rotatedUrl);
+      const rotatedImage = await loadImageElement(rotatedUrl);
       setImageUrl(rotatedUrl);
+      setNatural({
+        width: rotatedImage.naturalWidth,
+        height: rotatedImage.naturalHeight,
+      });
       setAspect(null);
       setSessionKey((key) => key + 1);
     } catch {
@@ -547,6 +652,16 @@ const ImageEditorModal = ({
   if (!open || !file) return null;
 
   const handles = aspect ? CORNER_HANDLES : HANDLES;
+  const handlePosition = (handle) => {
+    const style = {};
+    if (handle.includes("w")) style.left = crop.x;
+    if (handle.includes("e")) style.left = crop.x + crop.w;
+    if (handle.includes("n")) style.top = crop.y;
+    if (handle.includes("s")) style.top = crop.y + crop.h;
+    if (handle === "n" || handle === "s") style.left = crop.x + crop.w / 2;
+    if (handle === "e" || handle === "w") style.top = crop.y + crop.h / 2;
+    return style;
+  };
 
   const editor = (
     <div
@@ -570,24 +685,66 @@ const ImageEditorModal = ({
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           <div
-            ref={containerRef}
-            className="relative h-[320px] w-full touch-none select-none overflow-hidden rounded-lg bg-gray-900 sm:h-[380px]"
+            ref={setStageNode}
+            className={`relative h-[320px] w-full touch-none select-none rounded-lg bg-gray-900 sm:h-[380px] ${
+              dragging ? "cursor-grabbing" : ""
+            }`}
           >
-            {imageUrl && (
-              <img
-                src={imageUrl}
-                alt="Editing"
-                className="pointer-events-none absolute max-w-none"
-                style={{
-                  left: offset.x,
-                  top: offset.y,
-                  width: imageSize.width,
-                  height: imageSize.height,
-                }}
-                draggable={false}
-              />
+            <div className="absolute inset-0 overflow-hidden rounded-lg">
+              {imageUrl && stage.width > 0 && (
+                <img
+                  src={imageUrl}
+                  alt="Editing"
+                  className="pointer-events-none absolute max-w-none"
+                  style={{
+                    left: offset.x,
+                    top: offset.y,
+                    width: imageSize.width,
+                    height: imageSize.height,
+                  }}
+                  draggable={false}
+                />
+              )}
+            </div>
+
+            {/* Pan layer: drags the image underneath the selection. */}
+            <div
+              className="absolute inset-0 cursor-move"
+              {...dragHandlers("pan")}
+            />
+
+            {/* Dim everything outside the selection. */}
+            {crop.w > 0 && (
+              <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
+                <div
+                  className="absolute left-0 right-0 top-0 bg-black/55"
+                  style={{ height: Math.max(0, crop.y) }}
+                />
+                <div
+                  className="absolute bottom-0 left-0 right-0 bg-black/55"
+                  style={{ top: crop.y + crop.h }}
+                />
+                <div
+                  className="absolute bg-black/55"
+                  style={{
+                    left: 0,
+                    top: clamp(crop.y, 0, stage.height),
+                    width: Math.max(0, crop.x),
+                    height: Math.max(0, Math.min(crop.h, stage.height - crop.y)),
+                  }}
+                />
+                <div
+                  className="absolute bg-black/55"
+                  style={{
+                    left: crop.x + crop.w,
+                    top: clamp(crop.y, 0, stage.height),
+                    right: 0,
+                    height: Math.max(0, Math.min(crop.h, stage.height - crop.y)),
+                  }}
+                />
+              </div>
             )}
-            <div className="absolute inset-0 cursor-move" onPointerDown={beginPan} />
+
             {crop.w > 0 && (
               <div
                 className="absolute cursor-move border-2 border-white/90"
@@ -596,9 +753,8 @@ const ImageEditorModal = ({
                   top: crop.y,
                   width: crop.w,
                   height: crop.h,
-                  boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.55)",
                 }}
-                onPointerDown={beginMove}
+                {...dragHandlers("move")}
               >
                 <div className="pointer-events-none absolute inset-0">
                   <div className="absolute left-1/3 top-0 h-full w-px bg-white/30" />
@@ -606,15 +762,23 @@ const ImageEditorModal = ({
                   <div className="absolute left-0 top-1/3 h-px w-full bg-white/30" />
                   <div className="absolute left-0 top-2/3 h-px w-full bg-white/30" />
                 </div>
-                {handles.map((handle) => (
-                  <span
-                    key={handle}
-                    onPointerDown={(event) => beginResize(event, handle)}
-                    className={`absolute h-4 w-4 rounded-sm border-2 border-blue-600 bg-white shadow-md ${HANDLE_STYLES[handle]}`}
-                  />
-                ))}
               </div>
             )}
+
+            {crop.w > 0 &&
+              handles.map((handle) => (
+                <span
+                  key={handle}
+                  data-handle={handle}
+                  style={handlePosition(handle)}
+                  className={`absolute z-20 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center ${HANDLE_CURSORS[handle]}`}
+                  {...dragHandlers(handle)}
+                >
+                  <span
+                    className={`pointer-events-none shadow-sm ${HANDLE_DOTS[handle]}`}
+                  />
+                </span>
+              ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
