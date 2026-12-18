@@ -65,6 +65,16 @@ const AddClientMeasurementForm = ({ onClose, onBack, onNext, clientId, gender: p
     return isValid;
   };
 
+  const findExistingMeasurement = async () => {
+    try {
+      const response = await ClientService.getMeasurementsByClient(clientId);
+      const list = Array.isArray(response) ? response : response?.results || [];
+      return list.find((m) => m.gender === gender) || list[0] || null;
+    } catch {
+      return null;
+    }
+  };
+
   const handleSubmit = async () => {
     if (!validateForm()) {
       return;
@@ -79,7 +89,13 @@ const AddClientMeasurementForm = ({ onClose, onBack, onNext, clientId, gender: p
           measurementData[key] = parseFloat(value);
         }
       });
-      await ClientService.createMeasurement(measurementData);
+      // Resume a previous attempt instead of creating a duplicate record.
+      const existing = await findExistingMeasurement();
+      if (existing?.id) {
+        await ClientService.updateMeasurement(existing.id, measurementData);
+      } else {
+        await ClientService.createMeasurement(measurementData);
+      }
       onNext();
     } catch (err) {
       setError("Failed to save measurements. Please try again.");

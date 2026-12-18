@@ -45,6 +45,9 @@ const ClientService = {
 
   getMeasurements: () => apiGet(API.CLIENT_MANAGEMENT.MEASUREMENTS.LIST),
 
+  getMeasurementsByClient: (clientId) =>
+    apiGet(API.CLIENT_MANAGEMENT.MEASUREMENTS.BY_CLIENT(clientId)),
+
   getMeasurementById: (measurementId) =>
     apiGet(API.CLIENT_MANAGEMENT.MEASUREMENTS.DETAIL(measurementId)),
 
