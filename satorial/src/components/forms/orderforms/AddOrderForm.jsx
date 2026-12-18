@@ -55,7 +55,7 @@ const AddOrderForm = ({ onClose }) => {
 
     // Handle client selection specifically
     if (name === "client") {
-      const selectedClient = clients.find((c) => c.id === value);
+      const selectedClient = clients.find((c) => String(c.id) === String(value));
       setFormData((prev) => ({
         ...prev,
         [name]: value,
@@ -200,7 +200,7 @@ const AddOrderForm = ({ onClose }) => {
         setIsErrorModalOpen(true);
       }
     };
-    const selectedClient = clients.find((c) => c.id === formData.client);
+    const selectedClient = clients.find((c) => String(c.id) === String(formData.client));
     if (selectedClient) {
       setFormData((prev) => ({ ...prev, client_email: selectedClient.email }));
     }

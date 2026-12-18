@@ -37,7 +37,9 @@ const AddOrderFormModal = ({ isOpen, onClose }) => {
                 Create Order
               </h2>
               <button
-                onClick={onClose}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
                 className="p-2 hover:bg-gray-100 rounded-full transition-colors"
               >
                 <X size={20} className="text-gray-500" />

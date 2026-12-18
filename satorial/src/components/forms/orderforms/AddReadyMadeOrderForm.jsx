@@ -5,8 +5,10 @@ import {
   Package,
   AlertCircle,
   Loader2,
+  CheckCircle,
 } from "lucide-react";
 import PropTypes from "prop-types";
+import { toast } from "react-toastify";
 import { useAuth } from "../../../contexts/AuthContext";
 import ClientService from "../../../services/ClientService";
 import InventoryService from "../../../services/InventoryService";
@@ -14,6 +16,7 @@ import OrderService from "../../../services/OrderService";
 import LocationService from "../../../services/LocationService";
 import StaffService from "../../../services/staffServices/StaffService";
 import SuccessModal from "../../modals/SuccessModal";
+import AddOrderPaymentForm from "./AddOrderPaymentForm";
 import { extractErrorMessage } from "../../../../utils/errorUtils";
 import { isAdminRole } from "../../../utils/permissions";
 import { buildReadyMadeDescription } from "../../../../utils/orderUtils";
@@ -68,6 +71,7 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [productSearch, setProductSearch] = useState("");
   const [locations, setLocations] = useState([]);
+  const [createdOrder, setCreatedOrder] = useState(null);
 
   useEffect(() => {
     const init = async () => {
@@ -123,7 +127,7 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
   }, [selectedItems]);
 
   useEffect(() => {
-    const selectedClient = clients.find((c) => c.id === formData.client);
+    const selectedClient = clients.find((c) => String(c.id) === String(formData.client));
     const selectedList = Object.values(selectedItems);
     if (!selectedClient || selectedList.length === 0) {
       setFormData((prev) => ({ ...prev, order_title: "" }));
@@ -141,7 +145,7 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
 
   const handleClientChange = (e) => {
     const value = e.target.value;
-    const selectedClient = clients.find((c) => c.id === value);
+    const selectedClient = clients.find((c) => String(c.id) === String(value));
     setFormData((prev) => ({
       ...prev,
       client: value,
@@ -212,6 +216,16 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
     return true;
   };
 
+  const getPayableAmount = () => {
+    const price = parseFloat(formData.order_price) || 0;
+    const discountValue = parseFloat(formData.discount_value) || 0;
+    const discount =
+      formData.discount_type === "percentage"
+        ? (discountValue / 100) * price
+        : discountValue;
+    return Math.max(price - discount, 0);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -231,8 +245,11 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
         })
       );
 
+      const payableAmount = getPayableAmount();
+
       const orderResponse = await OrderService.createOrder({
         ...formData,
+        order_price: payableAmount.toFixed(2),
         initial_deposit: 0,
         order_description: buildReadyMadeDescription(itemsSummary),
         start_date: todayDate,
@@ -243,9 +260,6 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
       });
 
       const orderId = orderResponse?.id || orderResponse?.order_id || "";
-
-      // Close immediately — dispense calls fire in the background
-      if (onClose) onClose();
 
       // Fire-and-forget: dispense each selected item from inventory
       Object.values(selectedItems).forEach(({ item, quantity }) => {
@@ -261,6 +275,19 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
           // Silently handle — order was already created successfully
         });
       });
+
+      // Keep the flow open for the upfront payment instead of closing here.
+      setCreatedOrder({
+        ...orderResponse,
+        id: orderId,
+        order_price: Number(orderResponse?.order_price ?? payableAmount),
+        initial_deposit: Number(orderResponse?.initial_deposit ?? 0),
+        total_paid: Number(orderResponse?.total_paid ?? 0),
+        balance_amount: Number(orderResponse?.balance_amount ?? payableAmount),
+        payments: Array.isArray(orderResponse?.payments)
+          ? orderResponse.payments
+          : [],
+      });
     } catch (error) {
       setErrorTitle("Error");
       setErrorMessage(
@@ -273,6 +300,49 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
   };
 
   const selectedCount = Object.keys(selectedItems).length;
+
+  if (createdOrder) {
+    return (
+      <div className="bg-gray-100 flex items-center justify-center rounded-lg">
+        <div className="bg-white w-full rounded-lg p-8">
+          <div className="flex items-start gap-3 mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+            <CheckCircle className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
+            <div>
+              <p className="text-emerald-800 font-medium">
+                Order created successfully
+                {createdOrder.invoice_number
+                  ? ` (${createdOrder.invoice_number})`
+                  : ""}
+                .
+              </p>
+              <p className="text-emerald-700 text-sm mt-1">
+                Record the amount the client paid upfront, or skip and record
+                it later.
+              </p>
+            </div>
+          </div>
+
+          <AddOrderPaymentForm
+            order={createdOrder}
+            onClose={() => {
+              if (onClose) onClose();
+            }}
+            onSave={() => toast.success("Upfront payment recorded.")}
+          />
+
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => onClose && onClose()}
+              className="text-sm text-gray-500 hover:text-gray-700 font-medium"
+            >
+              Skip payment
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (pageLoading) {
     return (
@@ -639,85 +709,16 @@ const AddReadyMadeOrderForm = ({ onClose }) => {
 
               <div>
                 <label className="block text-gray-700 font-medium mb-2">
-                  Balance
+                  Balance Due
                 </label>
                 <input
                   type="text"
-                  name="balance"
                   placeholder="₦ 0.00"
-                  value={formData.balance}
+                  value={`₦${getPayableAmount().toFixed(2)}`}
                   readOnly
                   className="w-full border border-gray-300 rounded-md p-3 bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
-            </div>
-
-            <div className="mt-6">
-              <label className="block text-gray-700 font-medium mb-3">
-                Order Status
-              </label>
-              <div className="flex gap-4">
-                <label
-                  className={`flex items-center gap-3 px-5 py-3 rounded-lg border-2 cursor-pointer transition-all ${
-                    formData.order_status === "Completed"
-                      ? "bg-emerald-50 border-emerald-500 text-emerald-700"
-                      : "border-gray-300 text-gray-600 hover:border-gray-400"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="order_status"
-                    value="Completed"
-                    checked={formData.order_status === "Completed"}
-                    onChange={handleChange}
-                    className="sr-only"
-                  />
-                  <div
-                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                      formData.order_status === "Completed"
-                        ? "border-emerald-500"
-                        : "border-gray-400"
-                    }`}
-                  >
-                    {formData.order_status === "Completed" && (
-                      <div className="w-2.5 h-2.5 bg-emerald-500 rounded-full" />
-                    )}
-                  </div>
-                  <span className="font-medium">Completed</span>
-                </label>
-
-                <label
-                  className={`flex items-center gap-3 px-5 py-3 rounded-lg border-2 cursor-pointer transition-all ${
-                    formData.order_status === "On Delivery"
-                      ? "bg-purple-50 border-purple-500 text-purple-700"
-                      : "border-gray-300 text-gray-600 hover:border-gray-400"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="order_status"
-                    value="On Delivery"
-                    checked={formData.order_status === "On Delivery"}
-                    onChange={handleChange}
-                    className="sr-only"
-                  />
-                  <div
-                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                      formData.order_status === "On Delivery"
-                        ? "border-purple-500"
-                        : "border-gray-400"
-                    }`}
-                  >
-                    {formData.order_status === "On Delivery" && (
-                      <div className="w-2.5 h-2.5 bg-purple-500 rounded-full" />
-                    )}
-                  </div>
-                  <span className="font-medium">On Delivery</span>
-                </label>
-              </div>
-              <p className="text-xs text-gray-500 mt-2">
-                Ready made orders do not require staff assignment.
-              </p>
             </div>
 
             <div className="mt-8 text-right">
